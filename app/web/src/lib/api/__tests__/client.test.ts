@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   DEV_IDENTITY_KEY,
+  SIGN_IN_ATTEMPT_KEY,
+  SIGN_IN_RETRY_WINDOW_MS,
   apiFetch,
+  clearSignInAttempt,
   devHeaders,
   loginUrl,
   readDevRole,
+  resetUnauthorizedGuard,
   setAuthMode,
   setRedirect,
   writeDevRole,
@@ -30,6 +34,7 @@ const redirects: string[] = [];
 beforeEach(() => {
   redirects.length = 0;
   setRedirect((url) => redirects.push(url));
+  resetUnauthorizedGuard();
   setAuthMode("entra");
   document.cookie = "aiq_xsrf=xsrf-123; path=/";
   window.sessionStorage.clear();
@@ -70,6 +75,16 @@ describe("apiFetch (FR-WEB-020)", () => {
     expect(headersOf(fn, 1)).toMatchObject({ "x-user-id": "dev-manager", "x-org-id": "demo-org", "x-user-role": "Manager" });
   });
 
+  // The Super Admin platform rule applies to the web portal only (api-service client-channel.ts).
+  it("marks every call as the web portal's, in both sign-in modes", async () => {
+    const fn = mockFetch(200, {});
+    await apiFetch("/x");
+    setAuthMode("dev");
+    await apiFetch("/x", { method: "POST", json: {} });
+    expect(headersOf(fn, 0)["X-AiQ-Client"]).toBe("web");
+    expect(headersOf(fn, 1)["X-AiQ-Client"]).toBe("web");
+  });
+
   it("raises ApiError with the API's code and message", async () => {
     mockFetch(403, { code: "CSRF_FAILED", message: "nope" });
     await expect(apiFetch("/x", { method: "POST" })).rejects.toMatchObject({ status: 403, code: "CSRF_FAILED", message: "nope" });
@@ -92,6 +107,44 @@ describe("401 handling (FR-WEB-021)", () => {
     mockFetch(401, { code: "SESSION_REVOKED" });
     await expect(apiFetch("/users/me")).rejects.toBeInstanceOf(ApiError);
     expect(redirects).toEqual(["/api/v1/web-auth/login?returnTo=%2Fnot-built%2Fusers%3Ftab%3Da%26b%3Dc"]);
+  });
+
+  // PR 1539 review: no endless login -> Microsoft -> portal -> 401 -> login loop.
+  it("entra: a second 401 right after starting sign-in shows the problem page instead of looping", async () => {
+    window.history.pushState({}, "", "/dashboard");
+    mockFetch(401, {});
+    await expect(apiFetch("/users/me")).rejects.toBeInstanceOf(ApiError);
+    resetUnauthorizedGuard(); // back from Microsoft: a new page load
+    await expect(apiFetch("/users/me")).rejects.toBeInstanceOf(ApiError);
+    expect(redirects).toEqual(["/api/v1/web-auth/login?returnTo=%2Fdashboard", "/sign-in-problem?code=SESSION_NOT_KEPT"]);
+    // The problem page's "Try again" starts a fresh attempt.
+    expect(window.sessionStorage.getItem(SIGN_IN_ATTEMPT_KEY)).toBeNull();
+  });
+
+  it("entra: a 401 after the session was confirmed, or after the window, starts sign-in again", async () => {
+    window.history.pushState({}, "", "/dashboard");
+    mockFetch(401, {});
+    await expect(apiFetch("/x")).rejects.toBeInstanceOf(ApiError);
+    resetUnauthorizedGuard();
+    clearSignInAttempt(); // what a successful GET /users/me does
+    await expect(apiFetch("/x")).rejects.toBeInstanceOf(ApiError);
+    resetUnauthorizedGuard();
+    window.sessionStorage.setItem(SIGN_IN_ATTEMPT_KEY, String(Date.now() - SIGN_IN_RETRY_WINDOW_MS - 1));
+    await expect(apiFetch("/x")).rejects.toBeInstanceOf(ApiError);
+    expect(redirects).toEqual([
+      "/api/v1/web-auth/login?returnTo=%2Fdashboard",
+      "/api/v1/web-auth/login?returnTo=%2Fdashboard",
+      "/api/v1/web-auth/login?returnTo=%2Fdashboard",
+    ]);
+  });
+
+  // PR 1539 review (cycle 2): an expired session answers every in-flight query with 401 at once.
+  it("entra: several 401s at once on a normal expiry start sign-in exactly once", async () => {
+    window.history.pushState({}, "", "/dashboard");
+    mockFetch(401, { code: "SESSION_EXPIRED" });
+    const calls = ["/dashboard/home", "/approvals", "/dashboard/summary"].map((p) => apiFetch(p));
+    await Promise.all(calls.map((c) => expect(c).rejects.toBeInstanceOf(ApiError)));
+    expect(redirects).toEqual(["/api/v1/web-auth/login?returnTo=%2Fdashboard"]);
   });
 
   it("dev: clears the dev identity and returns to /login", async () => {

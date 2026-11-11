@@ -1,10 +1,8 @@
-node_modules
-dist
-*.tsbuildinfo
-.env*.local
-coverage
-
-# Local settings and secrets never leave the machine
+# Each app has its own .gitignore; these apply to the whole repository.
+node_modules/
+dist/
+coverage/
 .env
 .env.*
 !.env.example
+.DS_Store

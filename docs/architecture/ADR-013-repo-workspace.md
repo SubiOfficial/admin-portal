@@ -9,14 +9,13 @@
 | **Relates to** | [ADR-011](./ADR-011-web-portal-stack.md), SPEC-001 |
 
 
-> **Revised 2026-11-05 (Product Owner): the web portal has its own repository.** The portal is
-> pushed to **`AIQMate_Web`** (`https://dev.azure.com/San-Tech-America/AIQMate/_git/AIQMate_Web`),
-> with the SPA at the repository root. api-service, ai-service and the mobile app stay in this
-> repository, and so do the specs and ADRs (the source of truth; `AIQMate_Web/docs` holds a copy).
-> The portal has no build-time dependency on this repository: it talks to api-service only over
-> HTTP (`/api/v1`). The shared packages below (`domain`, `api-client`, `tokens`) are therefore
-> deferred; if they are built later, they are published as versioned npm packages to the Azure
-> Artifacts feed rather than shared through a workspace.
+> **Revised 2026-11-11 (Product Owner), supersedes the 2026-11-05 revision: see [ADR-015](./ADR-015-independent-web-api.md).**
+> `AIQMate_Web` holds the web portal (`app/web`) and its **own backend, web-api** (`app/web-api`),
+> deployed separately from the mobile app. The mobile **api-service stays in `AIQMate`** and is not
+> copied: the api-service copy imported on 2026-11-05 is removed before it reaches `develop`
+> (AB#2297) and the cut-over in AB#2206 is cancelled. Specs and ADRs stay in `AIQMate`;
+> `AIQMate_Web/docs` holds copies. The shared packages below (`domain`, `api-client`, `tokens`) are
+> deferred.
 
 ---
 

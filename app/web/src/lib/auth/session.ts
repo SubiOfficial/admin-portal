@@ -3,7 +3,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
-import { ApiError, DEV_ORG_ID, apiFetch, devUserId, getAuthMode, readDevRole } from "@/lib/api/client";
+import { ApiError, DEV_ORG_ID, apiFetch, clearSignInAttempt, devUserId, getAuthMode, readDevRole } from "@/lib/api/client";
 import { ROLE_LABEL, toRole, type Role } from "./roles";
 
 export interface PortalUser {
@@ -70,7 +70,10 @@ export async function fetchSession(): Promise<Session> {
     if (!role) throw new NoDevIdentity();
     return devSession(role);
   }
-  return sessionFromMe(await apiFetch<MeResponse>("/users/me"));
+  const me = await apiFetch<MeResponse>("/users/me");
+  // Signed in and the session held: a later 401 (expiry) may start sign-in again (client.ts loop guard).
+  clearSignInAttempt();
+  return sessionFromMe(me);
 }
 
 export function useSessionQuery() {

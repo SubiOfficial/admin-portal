@@ -23,6 +23,14 @@ export const API_PREFIX = "/api/v1";
 export const XSRF_COOKIE = "aiq_xsrf";
 export const XSRF_HEADER = "X-XSRF-TOKEN";
 export const DEV_IDENTITY_KEY = "aiqmate.portal.devIdentity";
+/**
+ * Marks every call as the web portal's (api-service client-channel.ts). The Super Admin platform rule
+ * applies to the portal only, not to the mobile app (Product Owner, 2026-11-05). With Microsoft sign-in
+ * the session cookie already says so; under AUTH_MODE=dev the portal sends the same x-user-* headers as
+ * the phone, so this header is what tells them apart.
+ */
+export const CLIENT_HEADER = "X-AiQ-Client";
+export const CLIENT_NAME = "web";
 export const DEV_ORG_ID = "demo-org";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -113,12 +121,59 @@ async function readError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, code, message);
 }
 
+// PR 1539 review: a 401 that persists right after a Microsoft sign-in (cookie blocked, host mismatch,
+// session ended) used to loop login -> Microsoft -> portal -> 401 -> login with no message. One sign-in
+// attempt is remembered per tab; a second 401 within the window shows the problem page instead.
+export const SIGN_IN_ATTEMPT_KEY = "aiqmate.portal.signInAttempt";
+export const SIGN_IN_RETRY_WINDOW_MS = 30_000;
+
+/** A signed-in session was confirmed (GET /users/me answered): the next 401 may start sign-in again. */
+export function clearSignInAttempt(): void {
+  try {
+    storage()?.removeItem(SIGN_IN_ATTEMPT_KEY);
+  } catch {
+    // Storage unavailable: nothing to clear.
+  }
+}
+
+function lastSignInAttempt(): number {
+  try {
+    return Number(storage()?.getItem(SIGN_IN_ATTEMPT_KEY) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+// PR 1539 review (cycle 2): a page fires several calls at once, so an expired session answers them
+// all with 401 in the same tick. Only the first one navigates; the rest return here. Without this the
+// second 401 saw the first one's fresh attempt and showed the problem page on a normal expiry. The
+// navigation is a full page load, so the flag never needs resetting in the browser.
+let navigating = false;
+
+/** Tests only: each test stands for a fresh page load. */
+export function resetUnauthorizedGuard(): void {
+  navigating = false;
+}
+
 /** FR-WEB-021: where a 401 sends the browser. */
 export function handleUnauthorized(): void {
+  if (navigating) return;
+  navigating = true;
   if (authMode === "dev") {
     clearDevRole();
     goTo("/login");
     return;
+  }
+  const last = lastSignInAttempt();
+  if (last > 0 && Date.now() - last < SIGN_IN_RETRY_WINDOW_MS) {
+    clearSignInAttempt();
+    goTo("/sign-in-problem?code=SESSION_NOT_KEPT");
+    return;
+  }
+  try {
+    storage()?.setItem(SIGN_IN_ATTEMPT_KEY, String(Date.now()));
+  } catch {
+    // Storage unavailable: no loop guard, sign-in still works.
   }
   goTo(loginUrl(`${window.location.pathname}${window.location.search}`));
 }
@@ -134,6 +189,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     credentials: "same-origin",
     headers: {
       Accept: "application/json",
+      [CLIENT_HEADER]: CLIENT_NAME,
       ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(xsrf ? { [XSRF_HEADER]: xsrf } : {}),
       ...(authMode === "dev" ? devHeaders(readDevRole()) : {}),

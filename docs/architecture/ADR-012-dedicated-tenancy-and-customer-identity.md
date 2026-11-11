@@ -130,6 +130,20 @@ content (procedures, routines, tasks, inspections, audits, BDAs, evidence, captu
 approvals, and never decides them. **Inside an organisation the `ORG_ADMIN` is the administrator**,
 and an Org Admin never reaches another organisation (already enforced: `FORBIDDEN_CROSS_ORG`).
 
+**Scope: the web portal only (Product Owner, 2026-11-05).** The rule and the invite limit apply to
+requests from the **web portal** (session cookie, or `X-AiQ-Client: web` under dev auth). Requests
+from the **mobile app**, and from any bearer-token client such as the roster script, keep today's
+behaviour for a Super Admin (`shared/auth-context/client-channel.ts`). Whether the phone follows the
+rule later is SPEC-036 O-36-9.
+
+**This is a channel policy, not an access guarantee (PR 1542 review).** A Super Admin credential is
+**not** restricted from customer data outside the portal: anyone who holds a Super Admin bearer token
+(signed in on the phone, or the roster script) reads and changes customer data as before 2026-11-03.
+Do not read §7 as a promise that the platform role cannot see customer data. Operational effect: the
+seeded Super Admin works on the mobile app again, and from there can again invite any role. Which
+requests count as the portal is decided in one place (`shared/auth/bearer.ts` shared by the auth
+guard, the middleware and `client-channel.ts`), so a portal cookie cannot be passed off as mobile.
+
 **How it is enforced (api-service).**
 - **One global guard, deny by default:** `PlatformRoleGuard` runs right after authentication and
   refuses a Super Admin with `403 PLATFORM_ROLE_NO_TENANT_DATA` on every route not marked

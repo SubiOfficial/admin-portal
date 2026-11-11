@@ -142,6 +142,10 @@ modules, in the tenant's order, named with the tenant's plural names.
   stored are kept.
 - **FR-MD-011** The portal's Work menu, module page titles, Monitoring headings and the Configuration
   page use the effective names; Super Admin pages keep the standard names.
+- **FR-MD-012** (PR 1537 review, 2026-11-05) Custom field values are editable **org-wide** in this
+  release by Org Admin, Manager and Supervisor: the write checks the role and the org, not the item's
+  site/line scope or its status (published, archived). Values are validated, display-only and
+  audited by `updatedAt`; aligning the write with each module's own edit permission is O-39-5.
 - **FR-MD-020** Module pages: lookup-backed `PROCEDURE`, `ROUTINE`, `INSPECTION`, `GUIDE`, `BDA`;
   `TASK` from activities. Roles: Org Admin, Manager, Supervisor, Expert (Expert read-only values).
 - **FR-MD-021** `AUDIT`, `FLIX`, `AREA_MAP`, `CAPTURE` have no portal page yet: they appear in the
@@ -267,7 +271,7 @@ model CustomFieldDef {
 //   customFields Json? @map("custom_fields")
 ```
 
-Migration `20261105120000_tenant_metadata`: additive only (new enums, two tables, two columns on
+Migration `20261105190000_tenant_metadata`: additive only (new enums, two tables, two columns on
 `organizations`, five nullable JSONB columns).
 
 ## Notes for AI Agent
@@ -292,3 +296,4 @@ Migration `20261105120000_tenant_metadata`: additive only (new enums, two tables
 | O-39-2 | Should a module that is turned off also be refused by the API (and hidden on mobile)? |
 | O-39-3 | Should custom field values be searchable in Lookup and exportable in reports? |
 | O-39-4 | Mobile adoption: labels and fields in the app, with `metadataVersion` cached like `configVersion`. |
+| O-39-5 | Should a custom field write follow the module's own edit rules (the Supervisor's site/line scope; no writes on archived items)? Today it is org-wide by role (FR-MD-012). |

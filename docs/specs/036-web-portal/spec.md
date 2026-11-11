@@ -92,6 +92,9 @@ Microsoft account, **so that** my company's own sign-in policies (MFA, condition
 - **AC-6** *(2026-11-03, FR-WEB-013)*: **Given** a Super Admin calls any api-service route other than
   the platform routes (FR-WEB-013), **then** it answers `403 { code: "PLATFORM_ROLE_NO_TENANT_DATA" }`.
   **Given** an Org Admin calls the same route, **then** the platform rule never refuses it.
+- **AC-6a** *(2026-11-05, Product Owner)*: **Given** the same call comes from the **mobile app** (a bearer
+  token, no web marker), **then** the platform rule does not apply and the Super Admin keeps today's
+  behaviour, including inviting any role. Web requests carry the session cookie or `X-AiQ-Client: web`.
 - **AC-7** *(2026-11-03, FR-WEB-013)*: **Given** a Super Admin invites a user with a role other than
   `ORG_ADMIN` or `SUPER_ADMIN`, **then** api-service answers
   `403 { code: "PLATFORM_ROLE_INVITES_ADMINS_ONLY" }` and no invitation is created.
@@ -317,3 +320,5 @@ SPEC-028; summarised in the SPEC-036 history of this file's first draft.
 | O-36-5 | An idle timeout for web sessions (e.g. 30 minutes), beyond the 8h online lifetime? | Open |
 | O-36-6 | Apply the `Session.revokedAt` check to mobile bearer tokens too, so the 3-session limit and future sign-out take effect at once on phones (ADR-011 § Found while implementing)? | Open, behaviour change for mobile |
 | O-36-7 | Web sign-in app registration: a separate confidential web registration, or a secret on the existing API registration? Redirect URI per customer host. | Open, Entra admin |
+| O-36-8 | (PR 1537 review) A web sign-in takes one of the user's 3 session slots (FR-WEB-009), so it can end the oldest session, possibly the phone. Intended; add a line to the portal sign-in help text. | Open |
+| O-36-9 | (Product Owner, 2026-11-05) The Super Admin platform rule is web-only. Should the mobile app follow it later, with a platform message on the phone (AB#2183)? Until then a Super Admin can still read customer data from the phone. | Open |

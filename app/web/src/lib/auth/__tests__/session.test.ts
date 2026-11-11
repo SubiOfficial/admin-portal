@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setAuthMode, writeDevRole } from "@/lib/api/client";
+import { SIGN_IN_ATTEMPT_KEY, setAuthMode, writeDevRole } from "@/lib/api/client";
 import { NoDevIdentity, devSession, fetchSession, rolesOf, toPortalUser } from "../session";
 
 afterEach(() => {
@@ -33,6 +33,15 @@ describe("fetchSession", () => {
     vi.stubGlobal("fetch", fn);
     await expect(fetchSession()).resolves.toMatchObject({ user: { id: "u1" }, roles: ["ORG_ADMIN"] });
     expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  // PR 1539 review (cycle 2): a confirmed session clears the sign-in loop guard, so a later expiry
+  // signs in again instead of showing the problem page.
+  it("entra: a good /users/me clears the sign-in attempt", async () => {
+    window.sessionStorage.setItem(SIGN_IN_ATTEMPT_KEY, String(Date.now()));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ user: { id: "u1", orgId: "o1" }, roles: [{ role: "MANAGER" }] }))));
+    await fetchSession();
+    expect(window.sessionStorage.getItem(SIGN_IN_ATTEMPT_KEY)).toBeNull();
   });
 
   it("dev: builds the session from the picked role without calling the API", async () => {
