@@ -60,6 +60,35 @@ export function useLookupList(userId: string, type: LookupType | null) {
   });
 }
 
+/** The fields of an api-service Audit row the Audits page shows (GET /audits, SPEC-012). */
+export interface AuditItem {
+  id: string;
+  title: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditPage {
+  total: number;
+  page: number;
+  limit: number;
+  data: AuditItem[];
+}
+
+export const AUDIT_PAGE_SIZE = 50;
+
+/** SPEC-040: audits are page-numbered (newest first), so Load more asks for the next page. */
+export function useAuditList(userId: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ["work", "audits", userId],
+    queryFn: ({ pageParam }) => apiFetch<AuditPage>(`/audits?page=${pageParam}&limit=${AUDIT_PAGE_SIZE}`),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page * last.limit < last.total ? last.page + 1 : undefined),
+    enabled,
+  });
+}
+
 export function useTaskList(userId: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: ["work", "tasks", userId],

@@ -1,0 +1,126 @@
+// READ-ONLY view of the mobile api-service's tables (ADR-015 §2). NEVER migrated by web-api: there is
+// no migrations folder for this schema and `prisma migrate` is never run with it. Only the columns
+// web-api reads are listed. Production connects with a SELECT-only role (DATABASE_URL_CORE).
+// Column and table names follow AIQMate app/api-service/prisma/schema.prisma; if api-service renames
+// or drops one of these columns, web-api must release first.
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL_CORE")
+}
+
+generator core {
+  provider      = "prisma-client-js"
+  output        = "../node_modules/@aiqmate/core-db"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  OFFBOARDING
+  DEACTIVATED
+}
+
+enum Role {
+  SUPER_ADMIN
+  ORG_ADMIN
+  MANAGER
+  SUPERVISOR
+  OPERATOR
+  EXPERT
+}
+
+enum ScopeType {
+  ORG
+  SITE
+  LINE
+  ASSET
+}
+
+model Organization {
+  id            String    @id
+  isPlatformOrg Boolean   @map("is_platform_org")
+  purgedAt      DateTime? @map("purged_at")
+  industryPack  String?   @map("industry_pack")
+
+  @@map("organizations")
+}
+
+model User {
+  id              String           @id
+  orgId           String           @map("org_id")
+  status          UserStatus
+  securityStamp   String           @map("security_stamp")
+  roleAssignments RoleAssignment[]
+
+  @@map("users")
+}
+
+model RoleAssignment {
+  id        String    @id
+  userId    String    @map("user_id")
+  role      Role
+  scopeType ScopeType @map("scope_type")
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@map("role_assignments")
+}
+
+model Session {
+  id              String    @id
+  userId          String    @map("user_id")
+  onlineExpiresAt DateTime  @map("online_expires_at")
+  revokedAt       DateTime? @map("revoked_at")
+
+  @@map("sessions")
+}
+
+model Procedure {
+  id    String @id
+  orgId String @map("org_id")
+  title String
+
+  @@map("procedures")
+}
+
+model Routine {
+  id        String    @id
+  orgId     String    @map("org_id")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@map("routines")
+}
+
+model Inspection {
+  id        String    @id
+  orgId     String    @map("org_id")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@map("inspections")
+}
+
+// Table "Activity" (no @@map in api-service); its org column is literally "orgId".
+model Activity {
+  id    String @id
+  orgId String
+
+  @@map("Activity")
+}
+
+// Table "Audit" (no @@map in api-service); its org column is literally "orgId".
+model Audit {
+  id    String @id
+  orgId String
+
+  @@map("Audit")
+}
+
+model Bda {
+  id        String    @id
+  orgId     String    @map("org_id")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@map("bdas")
+}

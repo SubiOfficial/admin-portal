@@ -1,9 +1,8 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CustomFieldsForm } from "@/components/CustomFieldsForm";
 import { useOrgMetadata } from "@/lib/api/metadata";
 import { useSession } from "@/lib/auth/session";
-import { fieldFixture, metadataFixture } from "@/test/metadataFixture";
+import { metadataFixture } from "@/test/metadataFixture";
 import { renderWithSession, stubJson } from "@/test/renderWithSession";
 import { ConfigurationPage, modulesPayload, modulesProblem } from "../ConfigurationPage";
 import { ModulePage } from "../ModulePage";
@@ -97,15 +96,20 @@ describe("ModulePage (SPEC-039 US-001, US-002)", () => {
     expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });
 
-  it("opens an item with its custom fields, read-only for an Expert (US-005 AC-5)", async () => {
-    const f = fieldFixture({ key: "allergen", label: "Allergen" });
+  it("opens an item with its attributes, read-only where the role has Read (SPEC-040 US-002 AC-2)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(
         stubJson({
           "/api/v1/org-metadata": metadataFixture(),
           "/api/v1/lookup": LOOKUP,
-          "/api/v1/content/PROCEDURE/p1/custom-fields": { moduleKey: "PROCEDURE", id: "p1", values: { allergen: "Nuts" }, fields: [f] },
+          "/api/v1/attributes/PROCEDURE/missing": { items: {} },
+          "/api/v1/attributes/PROCEDURE/p1": {
+            feature: "PROCEDURE",
+            contentId: "p1",
+            attributes: [{ key: "allergen", label: "Allergen", kind: "TEXT", options: [], helpText: null, required: false, order: 1, access: "READ", value: "Nuts" }],
+            missingRequired: [],
+          },
         }),
       ),
     );
@@ -113,7 +117,7 @@ describe("ModulePage (SPEC-039 US-001, US-002)", () => {
     fireEvent.click(await screen.findByText("Oil change · Pump 1"));
     expect(await screen.findByText("Nuts")).toBeInTheDocument();
     expect(screen.getByText("Allergen")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save fields" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save attributes" })).not.toBeInTheDocument();
   });
 
   it("says an unknown module could not be found", () => {
@@ -149,33 +153,6 @@ describe("useOrgMetadata (US-001 AC-4)", () => {
   });
 });
 
-describe("CustomFieldsForm (US-005)", () => {
-  const fields = [
-    fieldFixture({ key: "qty", label: "Quantity", kind: "NUMBER", required: true }),
-    fieldFixture({ key: "note", label: "Note", kind: "TEXT" }),
-    fieldFixture({ key: "ok", label: "Line cleared", kind: "BOOLEAN" }),
-  ];
-
-  it("sends a number as a number, empty as null and a switch as a boolean", async () => {
-    const onSave = vi.fn(async () => undefined);
-    renderWithSession(<CustomFieldsForm fields={fields} values={{ note: "old" }} readOnly={false} onSave={onSave} />, ["ORG_ADMIN"]);
-    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "7" } });
-    fireEvent.change(screen.getByDisplayValue("old"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("switch"));
-    fireEvent.click(screen.getByRole("button", { name: "Save fields" }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ qty: 7, note: null, ok: true }));
-    expect(await screen.findByText("Saved.")).toBeInTheDocument();
-  });
-
-  it("stops on a missing required field without saving", async () => {
-    const onSave = vi.fn(async () => undefined);
-    renderWithSession(<CustomFieldsForm fields={fields} values={{}} readOnly={false} onSave={onSave} />, ["ORG_ADMIN"]);
-    fireEvent.click(screen.getByRole("button", { name: "Save fields" }));
-    expect(await screen.findByText("This field is required.")).toBeInTheDocument();
-    expect(onSave).not.toHaveBeenCalled();
-  });
-});
-
 describe("ConfigurationPage (SPEC-039 US-003, US-004)", () => {
   it("numbers rows by position and checks names and the last module", () => {
     const rows = metadataFixture().modules.map((m) => ({ key: m.key, enabled: true, order: 99, singular: ` ${m.singular} `, plural: m.plural }));
@@ -198,7 +175,7 @@ describe("ConfigurationPage (SPEC-039 US-003, US-004)", () => {
         return new Response(JSON.stringify(meta));
       }
       if (u.startsWith("/api/v1/org-metadata")) return new Response(JSON.stringify(meta));
-      if (u.startsWith("/api/v1/org-admin/metadata/fields")) return new Response(JSON.stringify([]));
+      if (u.startsWith("/api/v1/org-admin/attributes")) return new Response(JSON.stringify([]));
       return new Response("{}", { status: 404 });
     });
     vi.stubGlobal("fetch", fn);
@@ -213,26 +190,7 @@ describe("ConfigurationPage (SPEC-039 US-003, US-004)", () => {
     expect(body.modules[0]).toMatchObject({ key: "ROUTINE", order: 1 });
     expect(body.modules[1]).toMatchObject({ key: "PROCEDURE", order: 2, plural: "SOPs" });
     expect(await screen.findByText("Customised")).toBeInTheDocument();
-    expect(await screen.findByText("No custom fields for procedures yet.")).toBeInTheDocument();
-  });
-
-  it("lists a module's fields with archived ones marked", async () => {
-    const fn = vi.fn(
-      stubJson({
-        "/api/v1/org-metadata": metadataFixture(),
-        "/api/v1/org-admin/metadata/fields": [
-          fieldFixture({ key: "allergen", label: "Allergen", kind: "CHOICE", options: ["Nuts", "Milk"] }),
-          fieldFixture({ key: "old_code", label: "Old code", archivedAt: "2026-11-01T00:00:00Z", order: 2 }),
-        ],
-      }),
-    );
-    vi.stubGlobal("fetch", fn);
-    renderWithSession(<ConfigurationPage />, ["ORG_ADMIN"]);
-    const table = await screen.findByRole("table", { name: "Custom fields" });
-    expect(within(table).getByText("Allergen")).toBeInTheDocument();
-    expect(within(table).getByText("Choice")).toBeInTheDocument();
-    expect(within(table).getByText("Archived")).toBeInTheDocument();
-    expect(within(table).getByRole("button", { name: "Restore" })).toBeInTheDocument();
+    expect(await screen.findByText("No attributes for sops yet.")).toBeInTheDocument();
   });
 
   it("is refused to a Manager without calling the API (US-003 AC-5)", () => {

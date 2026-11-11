@@ -1,5 +1,6 @@
-// SPEC-039 US-003 / US-004. The Org Admin's own organisation: its industry pack (read-only, set by
-// San-Tech), its names for each module, which modules are on and in what order, and custom fields.
+// SPEC-039 US-003 / US-004, SPEC-040 US-001. The Org Admin's own organisation: its industry pack
+// (read-only, set by San-Tech), its names for each module, which modules are on and in what order, and
+// its attributes per feature with who may see and change each one (replaces SPEC-039 custom fields).
 
 import {
   Badge,
@@ -15,6 +16,8 @@ import {
   Field,
   Input,
   MessageBar,
+  Radio,
+  RadioGroup,
   MessageBarBody,
   Select,
   Switch,
@@ -35,25 +38,39 @@ import { useMemo, useState, type FormEvent } from "react";
 import { ErrorPanel, LoadingTiles, PageHeader, usePanelStyles } from "@/components/Panels";
 import { RequireRoles } from "@/components/RequireRoles";
 import {
-  FIELD_KINDS,
-  FIELD_KIND_LABEL,
+  ACCESS_LABEL,
+  ACCESS_LEVELS,
+  ACCESS_ROLES,
+  ACCESS_ROLE_LABEL,
+  ATTRIBUTE_KINDS,
+  ATTRIBUTE_KIND_LABEL,
+  DEFAULT_ACCESS,
+  FEATURE_KEYS,
+  MAX_ACTIVE_ATTRIBUTES,
+  accessSummary,
+  attributeErrorMessage,
+  useAttributeMutations,
+  useOrgAttributes,
+  type Access,
+  type AccessMatrix,
+  type AttributeDefinition,
+  type AttributeKind,
+  type FeatureKey,
+} from "@/lib/api/attributes";
+import {
   metadataErrorMessage,
-  useAllFields,
-  useFieldMutations,
+  moduleName,
   useOrgMetadata,
   useResetModules,
   useSaveModules,
-  type CustomFieldDto,
   type EffectiveMetadata,
-  type FieldKind,
   type ModuleInput,
 } from "@/lib/api/metadata";
 import { useSession } from "@/lib/auth/session";
-import { FIELD_KEY_RE, keyFromLabel, parseOptions } from "@/lib/customFields";
-import { FIELD_MODULES, MODULE_REGISTRY, type ModuleKey } from "@/lib/modules";
+import { ATTRIBUTE_KEY_RE, keyFromLabel, parseOptions } from "@/lib/attributeValues";
+import { MODULE_REGISTRY } from "@/lib/modules";
 
 const MAX_NAME = 40;
-const MAX_ACTIVE_FIELDS = 20;
 
 const useStyles = makeStyles({
   form: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalM },
@@ -241,7 +258,7 @@ function ModulesCard({ meta }: { meta: EffectiveMetadata }) {
           <DialogBody>
             <DialogTitle>Reset to pack defaults?</DialogTitle>
             <DialogContent>
-              Every module goes back to the name, on or off setting and order of the {meta.pack.name} pack. Custom fields are not changed.
+              Every module goes back to the name, on or off setting and order of the {meta.pack.name} pack. Attributes are not changed.
             </DialogContent>
             <DialogActions>
               <Button onClick={() => setConfirmReset(false)}>Cancel</Button>
@@ -256,19 +273,20 @@ function ModulesCard({ meta }: { meta: EffectiveMetadata }) {
   );
 }
 
-interface FieldFormValue {
+interface AttributeFormValue {
   label: string;
   key: string;
-  kind: FieldKind;
+  kind: AttributeKind;
   required: boolean;
   options: string;
   helpText: string;
+  access: AccessMatrix;
 }
 
-/** FR-MD-008, checked before sending. */
-export function fieldProblem(v: FieldFormValue): string | null {
+/** SPEC-040 FR-ATTR-004, checked before sending. */
+export function attributeProblem(v: AttributeFormValue): string | null {
   if (!v.label.trim() || v.label.trim().length > 60) return "Enter a label of 60 characters or fewer.";
-  if (!FIELD_KEY_RE.test(v.key)) return "The key starts with a lower-case letter and uses only lower-case letters, numbers and _ (2 to 40 characters).";
+  if (!ATTRIBUTE_KEY_RE.test(v.key)) return "The key starts with a lower-case letter and uses only lower-case letters, numbers and _ (2 to 40 characters).";
   if (v.helpText.trim().length > 160) return "Keep the help text to 160 characters or fewer.";
   if (v.kind === "CHOICE") {
     const opts = parseOptions(v.options);
@@ -278,24 +296,85 @@ export function fieldProblem(v: FieldFormValue): string | null {
   return null;
 }
 
-function FieldDialog({
-  moduleKey,
+/**
+ * SPEC-040 US-001 / US-005 AC-2. Who may see and change an attribute: one row per role, Hidden / Read /
+ * Edit. The Org Admin row is fixed at Edit (FR-ATTR-010). It scrolls inside the dialog at 360px.
+ */
+export function AccessMatrixEditor({ value, onChange }: { value: AccessMatrix; onChange: (next: AccessMatrix) => void }) {
+  const p = usePanelStyles();
+  const s = useStyles();
+  return (
+    <div className={p.scroll}>
+      <Table aria-label="Access by role" size="small" className={p.table}>
+        <TableHeader>
+          <TableRow>
+            <TableHeaderCell>Role</TableHeaderCell>
+            <TableHeaderCell>Access</TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell className={p.nowrap}>Org Admin</TableCell>
+            <TableCell>
+              <Text>Edit</Text>
+              <Text size={200} block className={s.muted}>
+                The Org Admin can always see and change every attribute.
+              </Text>
+            </TableCell>
+          </TableRow>
+          {ACCESS_ROLES.map((role) => (
+            <TableRow key={role}>
+              <TableCell className={p.nowrap} id={`access-${role}`}>
+                {ACCESS_ROLE_LABEL[role]}
+              </TableCell>
+              <TableCell>
+                <RadioGroup
+                  layout="horizontal"
+                  aria-labelledby={`access-${role}`}
+                  value={value[role]}
+                  onChange={(_, d) => onChange({ ...value, [role]: d.value as Access })}
+                >
+                  {ACCESS_LEVELS.map((level) => (
+                    <Radio key={level} value={level} label={ACCESS_LABEL[level]} />
+                  ))}
+                </RadioGroup>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function AttributeDialog({
+  feature,
+  featureName,
   editing,
   nextOrder,
   onClose,
 }: {
-  moduleKey: ModuleKey;
-  editing: CustomFieldDto | null;
+  feature: FeatureKey;
+  featureName: string;
+  editing: AttributeDefinition | null;
   nextOrder: number;
   onClose: () => void;
 }) {
   const s = useStyles();
   const session = useSession();
-  const api = useFieldMutations(session.user.id);
-  const [value, setValue] = useState<FieldFormValue>(() =>
+  const api = useAttributeMutations(session.user.id);
+  const [value, setValue] = useState<AttributeFormValue>(() =>
     editing
-      ? { label: editing.label, key: editing.key, kind: editing.kind, required: editing.required, options: editing.options.join("\n"), helpText: editing.helpText ?? "" }
-      : { label: "", key: "", kind: "TEXT", required: false, options: "", helpText: "" },
+      ? {
+          label: editing.label,
+          key: editing.key,
+          kind: editing.kind,
+          required: editing.required,
+          options: editing.options.join("\n"),
+          helpText: editing.helpText ?? "",
+          access: { ...DEFAULT_ACCESS, ...editing.access },
+        }
+      : { label: "", key: "", kind: "TEXT", required: false, options: "", helpText: "", access: { ...DEFAULT_ACCESS } },
   );
   const [keyTouched, setKeyTouched] = useState(editing !== null);
   const [error, setError] = useState<string | null>(null);
@@ -304,7 +383,7 @@ function FieldDialog({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const problem = fieldProblem(value);
+    const problem = attributeProblem(value);
     if (problem) {
       setError(problem);
       return;
@@ -314,13 +393,13 @@ function FieldDialog({
     setBusy(true);
     try {
       if (editing) {
-        await api.update(editing.id, { label: value.label.trim(), required: value.required, options, helpText, order: editing.order });
+        await api.update(editing.id, { label: value.label.trim(), options, helpText, required: value.required, order: editing.order, access: value.access });
       } else {
-        await api.create({ moduleKey, key: value.key, label: value.label.trim(), kind: value.kind, required: value.required, options, helpText });
+        await api.create({ feature, key: value.key, label: value.label.trim(), kind: value.kind, options, helpText, required: value.required, access: value.access });
       }
       onClose();
     } catch (err) {
-      setError(metadataErrorMessage(err, "The field could not be saved. Try again."));
+      setError(attributeErrorMessage(err, "The attribute could not be saved. Try again."));
     } finally {
       setBusy(false);
     }
@@ -331,7 +410,7 @@ function FieldDialog({
       <DialogSurface>
         <form onSubmit={submit} noValidate>
           <DialogBody>
-            <DialogTitle>{editing ? "Edit field" : `Add a field to ${MODULE_REGISTRY[moduleKey].plural}`}</DialogTitle>
+            <DialogTitle>{editing ? "Edit attribute" : `Add an attribute to ${featureName}`}</DialogTitle>
             <DialogContent className={s.form}>
               {error && (
                 <MessageBar intent="error" layout="multiline">
@@ -342,7 +421,7 @@ function FieldDialog({
                 <Input
                   value={value.label}
                   maxLength={60}
-                  placeholder="Name of the field people see"
+                  placeholder="Name of the attribute people see"
                   onChange={(_, d) => setValue((v) => ({ ...v, label: d.value, key: keyTouched ? v.key : keyFromLabel(d.value) }))}
                 />
               </Field>
@@ -359,10 +438,10 @@ function FieldDialog({
                 />
               </Field>
               <Field label="Kind" required hint={editing ? "The kind cannot be changed." : undefined}>
-                <Select value={value.kind} disabled={editing !== null} onChange={(_, d) => setValue((v) => ({ ...v, kind: d.value as FieldKind }))}>
-                  {FIELD_KINDS.map((k) => (
+                <Select value={value.kind} disabled={editing !== null} onChange={(_, d) => setValue((v) => ({ ...v, kind: d.value as AttributeKind }))}>
+                  {ATTRIBUTE_KINDS.map((k) => (
                     <option key={k} value={k}>
-                      {FIELD_KIND_LABEL[k]}
+                      {ATTRIBUTE_KIND_LABEL[k]}
                     </option>
                   ))}
                 </Select>
@@ -373,9 +452,18 @@ function FieldDialog({
                 </Field>
               )}
               <Field label="Help text">
-                <Input value={value.helpText} maxLength={160} placeholder="A short hint shown under the field" onChange={(_, d) => setValue((v) => ({ ...v, helpText: d.value }))} />
+                <Input value={value.helpText} maxLength={160} placeholder="A short hint shown under the attribute" onChange={(_, d) => setValue((v) => ({ ...v, helpText: d.value }))} />
               </Field>
-              <Checkbox checked={value.required} label="Required" onChange={(_, d) => setValue((v) => ({ ...v, required: d.checked === true }))} />
+              <Checkbox
+                checked={value.required}
+                label="Required before submit or publish"
+                onChange={(_, d) => setValue((v) => ({ ...v, required: d.checked === true }))}
+              />
+              <Text className={s.muted}>Drafts can be saved without it; it must be filled before the item is submitted or published.</Text>
+              <Text as="h3" weight="semibold">
+                Who can see and change it
+              </Text>
+              <AccessMatrixEditor value={value.access} onChange={(access) => setValue((v) => ({ ...v, access }))} />
               {!editing && <Text className={s.muted}>It is added last, position {nextOrder}.</Text>}
             </DialogContent>
             <DialogActions>
@@ -383,7 +471,7 @@ function FieldDialog({
                 Cancel
               </Button>
               <Button appearance="primary" type="submit" disabled={busy}>
-                {busy ? "Saving" : editing ? "Save" : "Add field"}
+                {busy ? "Saving" : editing ? "Save" : "Add attribute"}
               </Button>
             </DialogActions>
           </DialogBody>
@@ -393,26 +481,28 @@ function FieldDialog({
   );
 }
 
-function FieldsCard() {
+/** SPEC-040 US-001: the Org Admin's attributes per feature, with each one's access by role. */
+function AttributesCard({ meta }: { meta: EffectiveMetadata }) {
   const p = usePanelStyles();
   const s = useStyles();
   const session = useSession();
-  const all = useAllFields(session.user.id);
-  const api = useFieldMutations(session.user.id);
-  const [moduleKey, setModuleKey] = useState<ModuleKey>(FIELD_MODULES[0]);
-  const [dialog, setDialog] = useState<{ editing: CustomFieldDto | null } | null>(null);
+  const all = useOrgAttributes(session.user.id);
+  const api = useAttributeMutations(session.user.id);
+  const [feature, setFeature] = useState<FeatureKey>(FEATURE_KEYS[0]);
+  const [dialog, setDialog] = useState<{ editing: AttributeDefinition | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fields = (all.data ?? []).filter((f) => f.moduleKey === moduleKey).sort((a, b) => a.order - b.order);
-  const activeCount = fields.filter((f) => !f.archivedAt).length;
+  const attributes = (all.data ?? []).filter((a) => a.feature === feature).sort((a, b) => a.order - b.order);
+  const activeCount = attributes.filter((a) => !a.archivedAt).length;
+  const featureName = moduleName(meta, feature, "plural");
 
-  async function toggle(f: CustomFieldDto) {
+  async function toggle(a: AttributeDefinition) {
     setError(null);
     try {
-      if (f.archivedAt) await api.restore(f.id);
-      else await api.archive(f.id);
+      if (a.archivedAt) await api.restore(a.id);
+      else await api.archive(a.id);
     } catch (err) {
-      setError(metadataErrorMessage(err));
+      setError(attributeErrorMessage(err));
     }
   }
 
@@ -420,18 +510,20 @@ function FieldsCard() {
     <Card className={p.card}>
       <div className={p.cardHead}>
         <Text as="h2" size={500} weight="semibold">
-          Custom fields
+          Attributes
         </Text>
-        <Button icon={<Add24Regular />} onClick={() => setDialog({ editing: null })} disabled={activeCount >= MAX_ACTIVE_FIELDS || !all.data}>
-          Add field
+        <Button icon={<Add24Regular />} onClick={() => setDialog({ editing: null })} disabled={activeCount >= MAX_ACTIVE_ATTRIBUTES || !all.data}>
+          Add attribute
         </Button>
       </div>
-      <Text className={s.muted}>Extra details your people record on each item. Up to {MAX_ACTIVE_FIELDS} active fields per module. Archived fields keep their values.</Text>
-      <Field label="Module" className={s.moduleSelect}>
-        <Select value={moduleKey} onChange={(_, d) => setModuleKey(d.value as ModuleKey)}>
-          {FIELD_MODULES.map((k) => (
+      <Text className={s.muted}>
+        Extra details your people record on each item, and who can see or change each one. Up to {MAX_ACTIVE_ATTRIBUTES} active attributes per feature. Archived attributes keep their values.
+      </Text>
+      <Field label="Feature" className={s.moduleSelect}>
+        <Select value={feature} onChange={(_, d) => setFeature(d.value as FeatureKey)}>
+          {FEATURE_KEYS.map((k) => (
             <option key={k} value={k}>
-              {MODULE_REGISTRY[k].plural}
+              {moduleName(meta, k, "plural")}
             </option>
           ))}
         </Select>
@@ -445,31 +537,33 @@ function FieldsCard() {
         <ErrorPanel error={all.error} onRetry={() => void all.refetch()} />
       ) : !all.data ? (
         <LoadingTiles count={1} />
-      ) : fields.length === 0 ? (
-        <Text className={p.empty}>No custom fields for {MODULE_REGISTRY[moduleKey].plural.toLowerCase()} yet.</Text>
+      ) : attributes.length === 0 ? (
+        <Text className={p.empty}>No attributes for {featureName.toLowerCase()} yet.</Text>
       ) : (
         <div className={p.scroll}>
-          <Table aria-label="Custom fields" size="medium" className={mergeClasses(p.table, p.tableWide)}>
+          <Table aria-label="Attributes" size="medium" className={mergeClasses(p.table, p.tableWidest)}>
             <TableHeader>
               <TableRow>
                 <TableHeaderCell>Label</TableHeaderCell>
                 <TableHeaderCell>Key</TableHeaderCell>
                 <TableHeaderCell>Kind</TableHeaderCell>
                 <TableHeaderCell>Required</TableHeaderCell>
+                <TableHeaderCell>Access</TableHeaderCell>
                 <TableHeaderCell>Status</TableHeaderCell>
                 <TableHeaderCell>Actions</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {fields.map((f) => (
-                <TableRow key={f.id}>
-                  <TableCell className={s.wrap}>{f.label}</TableCell>
-                  <TableCell className={s.wrap}>{f.key}</TableCell>
-                  <TableCell className={p.nowrap}>{FIELD_KIND_LABEL[f.kind] ?? f.kind}</TableCell>
-                  <TableCell>{f.required ? "Yes" : "No"}</TableCell>
+              {attributes.map((a) => (
+                <TableRow key={a.id}>
+                  <TableCell className={s.wrap}>{a.label}</TableCell>
+                  <TableCell className={s.wrap}>{a.key}</TableCell>
+                  <TableCell className={p.nowrap}>{ATTRIBUTE_KIND_LABEL[a.kind] ?? a.kind}</TableCell>
+                  <TableCell>{a.required ? "Yes" : "No"}</TableCell>
+                  <TableCell className={s.wrap}>{accessSummary(a.access)}</TableCell>
                   <TableCell>
                     <span className={s.badges}>
-                      {f.archivedAt ? (
+                      {a.archivedAt ? (
                         <Badge className={p.nowrap} appearance="outline" color="informative">
                           Archived
                         </Badge>
@@ -478,7 +572,7 @@ function FieldsCard() {
                           Active
                         </Badge>
                       )}
-                      {f.source === "PACK" && (
+                      {a.source === "PACK" && (
                         <Badge className={p.nowrap} appearance="tint" color="informative">
                           From pack
                         </Badge>
@@ -487,11 +581,11 @@ function FieldsCard() {
                   </TableCell>
                   <TableCell>
                     <span className={s.actions}>
-                      <Button size="small" icon={<Edit24Regular />} onClick={() => setDialog({ editing: f })} disabled={f.archivedAt !== null}>
+                      <Button size="small" icon={<Edit24Regular />} onClick={() => setDialog({ editing: a })} disabled={a.archivedAt !== null}>
                         Edit
                       </Button>
-                      <Button size="small" onClick={() => void toggle(f)}>
-                        {f.archivedAt ? "Restore" : "Archive"}
+                      <Button size="small" onClick={() => void toggle(a)}>
+                        {a.archivedAt ? "Restore" : "Archive"}
                       </Button>
                     </span>
                   </TableCell>
@@ -502,10 +596,11 @@ function FieldsCard() {
         </div>
       )}
       {dialog && (
-        <FieldDialog
-          moduleKey={moduleKey}
+        <AttributeDialog
+          feature={feature}
+          featureName={featureName}
           editing={dialog.editing}
-          nextOrder={fields.length + 1}
+          nextOrder={attributes.length + 1}
           onClose={() => setDialog(null)}
         />
       )}
@@ -519,14 +614,14 @@ function ConfigurationPageContent() {
   const meta = useOrgMetadata(session.user.id, session.roles);
   return (
     <div className={p.page}>
-      <PageHeader title="Configuration" sub="Your organisation's names, modules and custom fields." />
+      <PageHeader title="Configuration" sub="Your organisation's names, modules and attributes." />
       {meta.isError ? (
         <ErrorPanel error={meta.error} onRetry={() => void meta.refetch()} />
       ) : meta.data ? (
         <>
           <PackCard meta={meta.data} />
           <ModulesCard meta={meta.data} />
-          <FieldsCard />
+          <AttributesCard meta={meta.data} />
         </>
       ) : (
         <LoadingTiles count={2} />

@@ -19,7 +19,8 @@ export type ModuleKey = (typeof MODULE_KEYS)[number];
 /** The `type` filter GET /lookup accepts (LOOKUP_TYPE_FILTERS in api-service). */
 export type LookupType = "Procedure" | "Routine" | "Guide" | "Inspection" | "BDA";
 
-export type ModuleSource = { kind: "lookup"; type: LookupType } | { kind: "activities" } | null;
+// SPEC-040: Audits gained a page (GET /audits, paged) so audit attributes can be edited on the portal.
+export type ModuleSource = { kind: "lookup"; type: LookupType } | { kind: "activities" } | { kind: "audits" } | null;
 
 export type ModuleIcon =
   | "procedure"
@@ -52,7 +53,7 @@ export const MODULE_REGISTRY: Readonly<Record<ModuleKey, ModuleDef>> = {
   TASK: { key: "TASK", slug: "tasks", singular: "Task", plural: "Tasks", icon: "task", source: { kind: "activities" }, supportsCustomFields: true },
   GUIDE: { key: "GUIDE", slug: "guides", singular: "Guide", plural: "Guides", icon: "guide", source: { kind: "lookup", type: "Guide" }, supportsCustomFields: false },
   BDA: { key: "BDA", slug: "bda", singular: "Breakdown analysis", plural: "Breakdown analyses", icon: "bda", source: { kind: "lookup", type: "BDA" }, supportsCustomFields: true },
-  AUDIT: { key: "AUDIT", slug: "audits", singular: "Audit", plural: "Audits", icon: "audit", source: null, supportsCustomFields: false },
+  AUDIT: { key: "AUDIT", slug: "audits", singular: "Audit", plural: "Audits", icon: "audit", source: { kind: "audits" }, supportsCustomFields: false },
   FLIX: { key: "FLIX", slug: "flix", singular: "Flix video", plural: "Flix", icon: "flix", source: null, supportsCustomFields: false },
   AREA_MAP: { key: "AREA_MAP", slug: "area-maps", singular: "Area map", plural: "Area maps", icon: "areaMap", source: null, supportsCustomFields: false },
   CAPTURE: { key: "CAPTURE", slug: "captures", singular: "Capture", plural: "Captures", icon: "capture", source: null, supportsCustomFields: false },

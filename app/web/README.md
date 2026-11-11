@@ -1,10 +1,13 @@
 # AiQMate Web Portal
 
 The manager and administrator portal: a React SPA (Vite, React 19, TypeScript, Fluent UI v9,
-TanStack Router and Query). Specs: [SPEC-036](../../docs/specs/036-web-portal/spec.md), [SPEC-038](../../docs/specs/038-tenant-admin-insights/spec.md), [SPEC-039](../../docs/specs/039-tenant-metadata/spec.md). Architecture:
-[ADR-011](../../docs/architecture/ADR-011-web-portal-stack.md) (all docs: [docs/](../../docs/README.md)).
+TanStack Router and Query). Specs: [SPEC-036](../../docs/specs/036-web-portal/spec.md), [SPEC-038](../../docs/specs/038-tenant-admin-insights/spec.md), [SPEC-039](../../docs/specs/039-tenant-metadata/spec.md), [SPEC-040](../../docs/specs/040-attribute-access/spec.md). Architecture:
+[ADR-011](../../docs/architecture/ADR-011-web-portal-stack.md), [ADR-015](../../docs/architecture/ADR-015-independent-web-api.md) (all docs: [docs/](../../docs/README.md)).
 
-The SPA has **no sign-in code and no per-customer settings of its own**:
+The SPA has **no sign-in code and no per-customer settings of its own**. It talks only to **web-api**
+(`app/web-api`, ADR-015), the portal's own backend: web-api serves what it owns (SPEC-040 attributes)
+and forwards every other `/api` route to the mobile **api-service**, which lives in the `AIQMate`
+repository:
 
 - Sign-in, the session cookie and sign-out live in **api-service** (`web-auth` module).
 - Settings come from `GET /api/v1/web-auth/config` when the app starts (auth mode, environment,
@@ -13,16 +16,19 @@ The SPA has **no sign-in code and no per-customer settings of its own**:
 
 ## Run locally
 
-1. Start api-service on `http://localhost:3000`. It lives in the `AIQMate` repository at `app/api-service` (see its README); this repository does not hold a copy (ADR-015).
-2. In this folder:
+1. Start api-service on `http://localhost:3000`. It is the mobile backend, in the `AIQMate`
+   repository at `app/api-service` (see its README).
+2. Start web-api on `http://localhost:3100` (`app/web-api` in this repository, see its README). It
+   needs api-service running.
+3. In this folder:
 
    ```bash
    npm install
    npm run dev        # http://localhost:5173
    ```
 
-The dev server proxies `/api` to `http://localhost:3000`, so the browser only ever talks to
-`localhost:5173`. Cookies set by api-service land on that origin and no CORS is needed.
+The dev server proxies `/api` to web-api at `http://localhost:3100`, so the browser only ever talks
+to `localhost:5173`. Cookies land on that origin and no CORS is needed.
 
 ### Which sign-in you get
 

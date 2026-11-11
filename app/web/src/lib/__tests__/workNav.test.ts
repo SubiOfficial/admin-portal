@@ -6,6 +6,7 @@ import { navSections, workNavFor } from "../nav";
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
 describe("workNavFor (SPEC-039 US-001)", () => {
+  // SPEC-040: Audits has a page now (GET /audits), so it is built.
   it("lists the built modules in pack order on Production (AC-1)", () => {
     expect(labels(workNavFor(["ORG_ADMIN"], false, metadataFixture()))).toEqual([
       "Procedures",
@@ -14,19 +15,20 @@ describe("workNavFor (SPEC-039 US-001)", () => {
       "Tasks",
       "Guides",
       "Breakdown analyses",
+      "Audits",
     ]);
   });
 
   it("adds the modules without a page, marked unbuilt, only where showUnbuilt (FR-MD-021)", () => {
     const items = workNavFor(["ORG_ADMIN"], true, metadataFixture());
     expect(items).toHaveLength(10);
-    expect(items.filter((i) => !i.built).map((i) => i.label)).toEqual(["Audits", "Flix", "Area maps", "Captures"]);
+    expect(items.filter((i) => !i.built).map((i) => i.label)).toEqual(["Flix", "Area maps", "Captures"]);
   });
 
   it("uses the tenant's names and order (AC-2)", () => {
     const m = metadataFixture({ PROCEDURE: { singular: "SOP", plural: "SOPs", order: 5 }, TASK: { order: 4 }, GUIDE: { order: 1 } });
     const items = workNavFor(["MANAGER"], false, m);
-    expect(labels(items)).toEqual(["Guides", "Routines", "Inspections", "Tasks", "SOPs", "Breakdown analyses"]);
+    expect(labels(items)).toEqual(["Guides", "Routines", "Inspections", "Tasks", "SOPs", "Breakdown analyses", "Audits"]);
     expect(items.find((i) => i.label === "SOPs")?.href).toBe("/work/procedures");
   });
 
@@ -36,7 +38,7 @@ describe("workNavFor (SPEC-039 US-001)", () => {
 
   it("gives every tenant role the section and the Super Admin none (AC-4)", () => {
     for (const r of ["ORG_ADMIN", "MANAGER", "SUPERVISOR", "EXPERT"] as const) {
-      expect(workNavFor([r], false, metadataFixture())).toHaveLength(6);
+      expect(workNavFor([r], false, metadataFixture())).toHaveLength(7);
     }
     expect(workNavFor(["SUPER_ADMIN"], true, metadataFixture())).toEqual([]);
     expect(workNavFor(["SUPER_ADMIN", "ORG_ADMIN"], true, metadataFixture())).toEqual([]);

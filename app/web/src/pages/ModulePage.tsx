@@ -1,8 +1,10 @@
-// SPEC-039 US-001 AC-2..3, US-002, US-005. One page for every Work module, titled with the tenant's
-// name for it. Procedures, routines, inspections, guides and BDAs come from Lookup; tasks from
-// activities. A module the tenant switched off says so and sends no list request.
+// SPEC-039 US-001 AC-2..3, US-002; SPEC-040 US-002, US-003, US-005. One page for every Work module,
+// titled with the tenant's name for it. Procedures, routines, inspections, guides and BDAs come from
+// Lookup; tasks from activities; audits from GET /audits. A module the tenant switched off says so
+// and sends no list request. Opening an item shows its attributes as the user's role may see them.
 
 import {
+  Badge,
   Button,
   Card,
   DrawerBody,
@@ -21,34 +23,38 @@ import {
   tokens,
 } from "@fluentui/react-components";
 import { Dismiss24Regular } from "@fluentui/react-icons";
-import { useState } from "react";
-import { CustomFieldsForm } from "@/components/CustomFieldsForm";
+import { useState, type ReactNode } from "react";
+import { AttributesForm } from "@/components/AttributesForm";
 import { ErrorPanel, LoadingTiles, PageHeader, usePanelStyles } from "@/components/Panels";
 import { RequireRoles } from "@/components/RequireRoles";
 import { TextLink } from "@/components/TextLink";
 import {
-  isModuleEnabled,
-  moduleName,
-  useContentFields,
-  useOrgMetadata,
-  useSaveContentFields,
-  type EffectiveMetadata,
-} from "@/lib/api/metadata";
-import { useLookupList, useTaskList, type ActivityItem, type LookupItem } from "@/lib/api/work";
-import { effectiveRoles, hasAnyRole, type Role } from "@/lib/auth/roles";
+  featureForModule,
+  useItemAttributes,
+  useMissingAttributes,
+  useSaveItemAttributes,
+  type FeatureKey,
+} from "@/lib/api/attributes";
+import { isModuleEnabled, moduleName, useOrgMetadata, type EffectiveMetadata } from "@/lib/api/metadata";
+import {
+  useAuditList,
+  useLookupList,
+  useTaskList,
+  type ActivityItem,
+  type AuditItem,
+  type LookupItem,
+} from "@/lib/api/work";
 import { useSession } from "@/lib/auth/session";
 import { formatDay, formatMoment, humanizeEnum } from "@/lib/format";
 import { moduleBySlug, type ModuleDef } from "@/lib/modules";
 import { WORK_ROLES } from "@/lib/nav";
-
-/** US-005 AC-1 / AC-5: who may change custom field values. Experts read them. */
-const FIELD_EDITORS: readonly Role[] = ["ORG_ADMIN", "MANAGER", "SUPERVISOR"];
 
 const useStyles = makeStyles({
   card: { padding: tokens.spacingHorizontalXXL, alignItems: "center", textAlign: "center", gap: tokens.spacingVerticalS },
   row: { cursor: "pointer" },
   wrap: { overflowWrap: "anywhere" },
   muted: { color: tokens.colorNeutralForeground3 },
+  title: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: tokens.spacingVerticalXXS, minWidth: 0 },
   more: { display: "flex", justifyContent: "center", paddingTop: tokens.spacingVerticalM },
   drawerBody: { display: "flex", flexDirection: "column", gap: tokens.spacingVerticalL, paddingBottom: tokens.spacingVerticalXXL },
   dl: { display: "grid", gridTemplateColumns: "minmax(0, 120px) minmax(0, 1fr)", gap: tokens.spacingVerticalS, margin: 0 },
@@ -76,15 +82,64 @@ function MessageCard({ title, body }: { title: string; body: string }) {
   );
 }
 
+/**
+ * SPEC-040 US-003 AC-4: the ids among these rows that miss required attributes the user can see.
+ * Items submitted from the phone (which does not know attributes yet) show up here.
+ */
+function useMissingIds(feature: FeatureKey | null, ids: readonly string[]): Set<string> {
+  const session = useSession();
+  const missing = useMissingAttributes(session.user.id, feature, ids);
+  return new Set(Object.keys(missing.data?.items ?? {}).filter((id) => (missing.data?.items[id] ?? []).length > 0));
+}
+
+/** The title cell, with the missing-attributes badge under it. */
+function TitleCell({ title, missing }: { title: string; missing: boolean }) {
+  const p = usePanelStyles();
+  const s = useStyles();
+  return (
+    <TableCell>
+      <span className={s.title}>
+        <span className={s.wrap}>{title}</span>
+        {missing && (
+          <Badge className={p.nowrap} appearance="tint" color="warning">
+            Missing required attributes
+          </Badge>
+        )}
+      </span>
+    </TableCell>
+  );
+}
+
+/** A clickable row: the whole row opens the item, by mouse or keyboard. */
+function ItemRow({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+  const s = useStyles();
+  return (
+    <TableRow
+      className={s.row}
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
+      {children}
+    </TableRow>
+  );
+}
+
 function LookupTable({ def, plural, onOpen }: { def: ModuleDef; plural: string; onOpen: (sel: Selected) => void }) {
   const p = usePanelStyles();
   const s = useStyles();
   const session = useSession();
   const type = def.source?.kind === "lookup" ? def.source.type : null;
   const list = useLookupList(session.user.id, type);
+  const items = list.data?.data ?? [];
+  const missing = useMissingIds(featureForModule(def.key), items.map((i) => i.id));
   if (list.isError) return <ErrorPanel error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return <LoadingTiles count={2} />;
-  const items = list.data.data;
   const open = (i: LookupItem) =>
     onOpen({
       id: i.id,
@@ -117,20 +172,14 @@ function LookupTable({ def, plural, onOpen }: { def: ModuleDef; plural: string; 
             </TableHeader>
             <TableBody>
               {items.map((i) => (
-                <TableRow
-                  key={i.id}
-                  className={s.row}
-                  tabIndex={0}
-                  onClick={() => open(i)}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open(i))}
-                >
-                  <TableCell className={s.wrap}>{i.title}</TableCell>
+                <ItemRow key={i.id} onOpen={() => open(i)}>
+                  <TitleCell title={i.title} missing={missing.has(i.id)} />
                   <TableCell className={p.nowrap}>{i.templateId || "No code"}</TableCell>
                   <TableCell className={p.nowrap}>{humanizeEnum(i.status)}</TableCell>
                   <TableCell>{i.category ? humanizeEnum(i.category) : <span className={s.muted}>No category</span>}</TableCell>
                   <TableCell className={s.wrap}>{i.assetName ?? <span className={s.muted}>All assets</span>}</TableCell>
                   <TableCell className={p.nowrap}>{formatDay(i.updatedAt)}</TableCell>
-                </TableRow>
+                </ItemRow>
               ))}
             </TableBody>
           </Table>
@@ -140,14 +189,27 @@ function LookupTable({ def, plural, onOpen }: { def: ModuleDef; plural: string; 
   );
 }
 
-function TaskTable({ plural, onOpen }: { plural: string; onOpen: (sel: Selected) => void }) {
+function LoadMore({ show, busy, onMore }: { show: boolean; busy: boolean; onMore: () => void }) {
+  const s = useStyles();
+  if (!show) return null;
+  return (
+    <div className={s.more}>
+      <Button onClick={onMore} disabled={busy}>
+        {busy ? "Loading" : "Load more"}
+      </Button>
+    </div>
+  );
+}
+
+function TaskTable({ def, plural, onOpen }: { def: ModuleDef; plural: string; onOpen: (sel: Selected) => void }) {
   const p = usePanelStyles();
   const s = useStyles();
   const session = useSession();
   const list = useTaskList(session.user.id, true);
+  const items = list.data?.pages.flatMap((pg) => pg.data) ?? [];
+  const missing = useMissingIds(featureForModule(def.key), items.map((t) => t.id));
   if (list.isError) return <ErrorPanel error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data) return <LoadingTiles count={2} />;
-  const items = list.data.pages.flatMap((pg) => pg.data);
   const open = (t: ActivityItem) =>
     onOpen({
       id: t.id,
@@ -179,50 +241,89 @@ function TaskTable({ plural, onOpen }: { plural: string; onOpen: (sel: Selected)
               </TableHeader>
               <TableBody>
                 {items.map((t) => (
-                  <TableRow
-                    key={t.id}
-                    className={s.row}
-                    tabIndex={0}
-                    onClick={() => open(t)}
-                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open(t))}
-                  >
-                    <TableCell className={s.wrap}>{t.title}</TableCell>
+                  <ItemRow key={t.id} onOpen={() => open(t)}>
+                    <TitleCell title={t.title} missing={missing.has(t.id)} />
                     <TableCell className={p.nowrap}>{humanizeEnum(t.status)}</TableCell>
                     <TableCell className={s.wrap}>{t.assignedToName ?? <span className={s.muted}>Not assigned</span>}</TableCell>
                     <TableCell className={p.nowrap}>{t.dueDate ? formatDay(t.dueDate) : <span className={s.muted}>No due date</span>}</TableCell>
                     <TableCell className={s.wrap}>{t.assetFullPath ?? <span className={s.muted}>No asset</span>}</TableCell>
-                  </TableRow>
+                  </ItemRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-          {list.hasNextPage && (
-            <div className={s.more}>
-              <Button onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-                {list.isFetchingNextPage ? "Loading" : "Load more"}
-              </Button>
-            </div>
-          )}
+          <LoadMore show={list.hasNextPage} busy={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
         </>
       )}
     </Card>
   );
 }
 
-function ItemFields({ def, id }: { def: ModuleDef; id: string }) {
+/** SPEC-040: audits, newest first, so their attributes can be read and edited on the portal. */
+function AuditTable({ def, plural, onOpen }: { def: ModuleDef; plural: string; onOpen: (sel: Selected) => void }) {
+  const p = usePanelStyles();
   const session = useSession();
-  const fields = useContentFields(session.user.id, def.key, id);
-  const save = useSaveContentFields(session.user.id, def.key, id);
-  const canEdit = hasAnyRole(effectiveRoles(session.roles), FIELD_EDITORS);
-  if (fields.isError) return <ErrorPanel error={fields.error} onRetry={() => void fields.refetch()} />;
-  if (!fields.data) return <LoadingTiles count={1} />;
+  const list = useAuditList(session.user.id, true);
+  const items = list.data?.pages.flatMap((pg) => pg.data) ?? [];
+  const missing = useMissingIds(featureForModule(def.key), items.map((a) => a.id));
+  if (list.isError) return <ErrorPanel error={list.error} onRetry={() => void list.refetch()} />;
+  if (!list.data) return <LoadingTiles count={2} />;
+  const open = (a: AuditItem) =>
+    onOpen({
+      id: a.id,
+      title: a.title,
+      details: [
+        ["Status", humanizeEnum(a.status)],
+        ["Created", formatMoment(a.createdAt)],
+        ["Updated", formatMoment(a.updatedAt)],
+      ],
+    });
   return (
-    <CustomFieldsForm
+    <Card className={p.card}>
+      {items.length === 0 ? (
+        <Text className={p.empty}>No {plural.toLowerCase()} yet.</Text>
+      ) : (
+        <>
+          <div className={p.scroll}>
+            <Table aria-label={plural} size="medium" className={mergeClasses(p.table, p.tableWide)}>
+              <TableHeader>
+                <TableRow>
+                  <TableHeaderCell>Title</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Created</TableHeaderCell>
+                  <TableHeaderCell>Updated</TableHeaderCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((a) => (
+                  <ItemRow key={a.id} onOpen={() => open(a)}>
+                    <TitleCell title={a.title} missing={missing.has(a.id)} />
+                    <TableCell className={p.nowrap}>{humanizeEnum(a.status)}</TableCell>
+                    <TableCell className={p.nowrap}>{formatDay(a.createdAt)}</TableCell>
+                    <TableCell className={p.nowrap}>{formatDay(a.updatedAt)}</TableCell>
+                  </ItemRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <LoadMore show={list.hasNextPage} busy={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function ItemAttributesPanel({ feature, id }: { feature: FeatureKey; id: string }) {
+  const session = useSession();
+  const attrs = useItemAttributes(session.user.id, feature, id);
+  const save = useSaveItemAttributes(session.user.id, feature, id);
+  if (attrs.isError) return <ErrorPanel error={attrs.error} onRetry={() => void attrs.refetch()} />;
+  if (!attrs.data) return <LoadingTiles count={1} />;
+  return (
+    <AttributesForm
       // A fresh form per item and per saved version, so the draft starts from what is stored.
-      key={`${id}-${JSON.stringify(fields.data.values)}`}
-      fields={fields.data.fields}
-      values={fields.data.values}
-      readOnly={!canEdit}
+      key={`${id}-${JSON.stringify(attrs.data.attributes.map((a) => a.value))}`}
+      data={attrs.data}
       onSave={(values) => save.mutateAsync(values)}
     />
   );
@@ -230,6 +331,7 @@ function ItemFields({ def, id }: { def: ModuleDef; id: string }) {
 
 function ItemDrawer({ def, singular, selected, onClose }: { def: ModuleDef; singular: string; selected: Selected | null; onClose: () => void }) {
   const s = useStyles();
+  const feature = featureForModule(def.key);
   return (
     <OverlayDrawer position="end" size="medium" open={selected !== null} onOpenChange={(_, d) => !d.open && onClose()}>
       <DrawerHeader>
@@ -250,12 +352,12 @@ function ItemDrawer({ def, singular, selected, onClose }: { def: ModuleDef; sing
                 </div>
               ))}
             </dl>
-            {def.supportsCustomFields && (
-              <section aria-label="Custom fields">
+            {feature && (
+              <section aria-label="Attributes">
                 <Text as="h2" size={400} weight="semibold" block>
-                  Custom fields
+                  Attributes
                 </Text>
-                <ItemFields def={def} id={selected.id} />
+                <ItemAttributesPanel feature={feature} id={selected.id} />
               </section>
             )}
           </>
@@ -278,11 +380,16 @@ function ModuleContent({ def, meta }: { def: ModuleDef; meta: EffectiveMetadata 
   if (def.source === null) {
     return <MessageCard title={plural} body="This page is not built yet." />;
   }
+  const sub = featureForModule(def.key)
+    ? `${plural} of your organisation. Open one to see its details and attributes.`
+    : `${plural} of your organisation. Open one to see its details.`;
   return (
     <div className={p.page}>
-      <PageHeader title={plural} sub={`${plural} of your organisation. Open one to see its details and custom fields.`} />
+      <PageHeader title={plural} sub={sub} />
       {def.source.kind === "activities" ? (
-        <TaskTable plural={plural} onOpen={setSelected} />
+        <TaskTable def={def} plural={plural} onOpen={setSelected} />
+      ) : def.source.kind === "audits" ? (
+        <AuditTable def={def} plural={plural} onOpen={setSelected} />
       ) : (
         <LookupTable def={def} plural={plural} onOpen={setSelected} />
       )}

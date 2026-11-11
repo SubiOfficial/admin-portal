@@ -1,5 +1,6 @@
-// SPEC-039. The tenant's effective metadata (module names, on/off, order, custom fields), the Org
-// Admin's configuration writes, and the Super Admin's industry pack. Tenant names are display-only
+// SPEC-039. The tenant's effective metadata (module names, on/off, order), the Org Admin's module
+// configuration and the Super Admin's industry pack. Custom fields gave way to SPEC-040 attributes
+// (lib/api/attributes.ts); the metadata response still carries them, so their type stays. Tenant names are display-only
 // (ADR-014 §1): keys and API fields never change.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,14 +10,6 @@ import { ApiError, apiFetch } from "./client";
 
 export const FIELD_KINDS = ["TEXT", "NUMBER", "DATE", "CHOICE", "BOOLEAN"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
-
-export const FIELD_KIND_LABEL: Record<FieldKind, string> = {
-  TEXT: "Text",
-  NUMBER: "Number",
-  DATE: "Date",
-  CHOICE: "Choice",
-  BOOLEAN: "Yes or no",
-};
 
 export interface PackRef {
   id: string;
@@ -68,39 +61,12 @@ export interface ModuleInput {
   plural: string;
 }
 
-export interface FieldInput {
-  moduleKey: ModuleKey;
-  key: string;
-  label: string;
-  kind: FieldKind;
-  required: boolean;
-  options: string[];
-  helpText: string | null;
-}
-
-export interface FieldUpdate {
-  label: string;
-  required: boolean;
-  options: string[];
-  helpText: string | null;
-  order: number;
-}
-
 export interface PackSummary {
   id: string;
   name: string;
   version: number;
   description: string;
   starterFieldCount: number;
-}
-
-export type FieldValue = string | number | boolean;
-
-export interface ContentFields {
-  moduleKey: ModuleKey;
-  id: string;
-  values: Record<string, FieldValue>;
-  fields: CustomFieldDto[];
 }
 
 export const GENERAL_MANUFACTURING: PackRef = { id: "GENERAL_MANUFACTURING", name: "General manufacturing", version: 1 };
@@ -190,18 +156,14 @@ export function metadataErrorMessage(error: unknown, fallback = "The change coul
 
 // ---- Org Admin configuration (US-003, US-004) ----
 
-function useRefreshMetadata(userId: string) {
+function useRefreshMetadata() {
   const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ["org-metadata"] }),
-      qc.invalidateQueries({ queryKey: ["org-admin", "fields", userId] }),
-    ]);
+  return () => qc.invalidateQueries({ queryKey: ["org-metadata"] });
 }
 
 export function useSaveModules(userId: string) {
   const qc = useQueryClient();
-  const refresh = useRefreshMetadata(userId);
+  const refresh = useRefreshMetadata();
   return useMutation({
     mutationFn: (modules: ModuleInput[]) =>
       apiFetch<EffectiveMetadata>("/org-admin/metadata/modules", { method: "PUT", json: { modules } }),
@@ -215,70 +177,13 @@ export function useSaveModules(userId: string) {
 
 export function useResetModules(userId: string) {
   const qc = useQueryClient();
-  const refresh = useRefreshMetadata(userId);
+  const refresh = useRefreshMetadata();
   return useMutation({
     mutationFn: () => apiFetch<EffectiveMetadata>("/org-admin/metadata/modules/reset", { method: "POST" }),
     onSuccess: async (data) => {
       qc.setQueryData(metadataKey(userId), data);
       await refresh();
     },
-  });
-}
-
-export function useAllFields(userId: string) {
-  return useQuery({
-    queryKey: ["org-admin", "fields", userId],
-    queryFn: () => apiFetch<CustomFieldDto[]>("/org-admin/metadata/fields?includeArchived=true"),
-  });
-}
-
-export function useFieldMutations(userId: string) {
-  const refresh = useRefreshMetadata(userId);
-  const base = "/org-admin/metadata/fields";
-  const create = useMutation({
-    mutationFn: (input: FieldInput) => apiFetch<CustomFieldDto>(base, { method: "POST", json: input }),
-    onSuccess: refresh,
-  });
-  const update = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: FieldUpdate }) =>
-      apiFetch<CustomFieldDto>(`${base}/${encodeURIComponent(id)}`, { method: "PUT", json: input }),
-    onSuccess: refresh,
-  });
-  const archive = useMutation({
-    mutationFn: (id: string) => apiFetch<void>(`${base}/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    onSuccess: refresh,
-  });
-  const restore = useMutation({
-    mutationFn: (id: string) => apiFetch<CustomFieldDto>(`${base}/${encodeURIComponent(id)}/restore`, { method: "POST" }),
-    onSuccess: refresh,
-  });
-  return {
-    create: (input: FieldInput) => create.mutateAsync(input),
-    update: (id: string, input: FieldUpdate) => update.mutateAsync({ id, input }),
-    archive: (id: string) => archive.mutateAsync(id),
-    restore: (id: string) => restore.mutateAsync(id),
-  };
-}
-
-// ---- Custom field values (US-005) ----
-
-const contentPath = (moduleKey: ModuleKey, id: string) =>
-  `/content/${moduleKey}/${encodeURIComponent(id)}/custom-fields`;
-
-export function useContentFields(userId: string, moduleKey: ModuleKey, id: string | null) {
-  return useQuery({
-    queryKey: ["content-fields", userId, moduleKey, id],
-    queryFn: () => apiFetch<ContentFields>(contentPath(moduleKey, id as string)),
-    enabled: id !== null,
-  });
-}
-
-export function useSaveContentFields(userId: string, moduleKey: ModuleKey, id: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (values: Record<string, FieldValue | null>) =>
-      apiFetch<ContentFields>(contentPath(moduleKey, id), { method: "PUT", json: { values } }),
-    onSuccess: (data) => qc.setQueryData(["content-fields", userId, moduleKey, id], data),
   });
 }
 

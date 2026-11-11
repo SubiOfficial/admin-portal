@@ -1,0 +1,71 @@
+// The `web` schema: owned by web-api, migrated only by web-api (ADR-015 §2, SPEC-040 Data model).
+// The connection string carries ?schema=web. Nothing here points at the mobile tables.
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL_WEB")
+}
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+enum AttributeKind {
+  TEXT
+  NUMBER
+  DATE
+  CHOICE
+  BOOLEAN
+}
+
+enum AttributeSource {
+  PACK
+  ORG
+}
+
+model AttributeDef {
+  id         String          @id @default(uuid())
+  orgId      String          @map("org_id")
+  feature    String
+  key        String
+  label      String
+  kind       AttributeKind
+  options    String[]        @default([])
+  helpText   String?         @map("help_text")
+  required   Boolean         @default(false)
+  sortOrder  Int             @map("sort_order")
+  access     Json
+  source     AttributeSource @default(ORG)
+  archivedAt DateTime?       @map("archived_at")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+  updatedBy  String?         @map("updated_by")
+
+  @@unique([orgId, feature, key])
+  @@index([orgId, feature])
+  @@map("attribute_defs")
+}
+
+model AttributeValues {
+  id        String   @id @default(uuid())
+  orgId     String   @map("org_id")
+  feature   String
+  contentId String   @map("content_id")
+  values    Json     @default("{}")
+  updatedBy String?  @map("updated_by")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([orgId, feature, contentId])
+  @@map("attribute_values")
+}
+
+model OrgAttributeSeed {
+  orgId       String   @id @map("org_id")
+  packId      String   @map("pack_id")
+  packVersion Int      @map("pack_version")
+  seededAt    DateTime @default(now()) @map("seeded_at")
+
+  @@map("org_attribute_seeds")
+}

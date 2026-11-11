@@ -10,12 +10,15 @@ export class ApiError extends Error {
   readonly status: number;
   /** The API's machine code from a `{ code }` body, e.g. SESSION_REVOKED, CSRF_FAILED. */
   readonly code: string | null;
+  /** SPEC-040: the attribute key an error is about (`{ attribute }` in the body), if any. */
+  readonly attribute: string | null;
 
-  constructor(status: number, code: string | null, message: string) {
+  constructor(status: number, code: string | null, message: string, attribute: string | null = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.attribute = attribute;
   }
 }
 
@@ -107,6 +110,7 @@ export interface ApiFetchOptions extends Omit<RequestInit, "body" | "credentials
 async function readError(res: Response): Promise<ApiError> {
   let code: string | null = null;
   let message = `Request failed (${res.status})`;
+  let attribute: string | null = null;
   try {
     const body: unknown = await res.json();
     if (body && typeof body === "object") {
@@ -114,11 +118,13 @@ async function readError(res: Response): Promise<ApiError> {
       if (typeof b.code === "string") code = b.code;
       if (typeof b.message === "string") message = b.message;
       else if (Array.isArray(b.message)) message = b.message.join(". ");
+      // SPEC-040: attribute errors name the attribute they are about.
+      if (typeof b.attribute === "string") attribute = b.attribute;
     }
   } catch {
     // Not JSON: keep the generic message.
   }
-  return new ApiError(res.status, code, message);
+  return new ApiError(res.status, code, message, attribute);
 }
 
 // PR 1539 review: a 401 that persists right after a Microsoft sign-in (cookie blocked, host mismatch,
