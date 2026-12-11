@@ -72,7 +72,7 @@ describe("apiFetch (FR-WEB-020)", () => {
     expect(headersOf(fn, 0)["x-user-id"]).toBeUndefined();
     setAuthMode("dev");
     await apiFetch("/x");
-    expect(headersOf(fn, 1)).toMatchObject({ "x-user-id": "dev-manager", "x-org-id": "demo-org", "x-user-role": "Manager" });
+    expect(headersOf(fn, 1)).toMatchObject({ "x-user-id": "dev-manager", "x-org-id": "org-c1001", "x-user-role": "Manager" });
   });
 
   // The Super Admin platform rule applies to the web portal only (api-service client-channel.ts).

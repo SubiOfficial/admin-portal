@@ -40,7 +40,7 @@ async function startUpstream(): Promise<Upstream> {
 }
 
 async function buildApp(settings: Partial<WebApiSettings>, apiServiceUrl: string, core = fakeCorePrisma(), web = fakeWebPrisma()) {
-  const full: WebApiSettings = { port: 0, authMode: 'dev', appEnv: 'test', jwtSecret: SECRET, apiServiceUrl, ...settings };
+  const full: WebApiSettings = { port: 0, authMode: 'dev', appEnv: 'test', jwtSecret: SECRET, apiServiceUrl, appUrl: 'http://localhost:3100', azure: null, ...settings };
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SETTINGS)
     .useValue(full)

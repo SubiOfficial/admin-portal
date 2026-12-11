@@ -39,16 +39,15 @@ describe("ModulePage (SPEC-039 US-001, US-002)", () => {
     const fn = vi.fn(
       stubJson({
         "/api/v1/org-metadata": metadataFixture({ PROCEDURE: { singular: "SOP", plural: "SOPs" } }),
-        "/api/v1/lookup": LOOKUP,
+        "/api/v1/activities/lookup": LOOKUP,
       }),
     );
     vi.stubGlobal("fetch", fn);
     renderWithSession(<ModulePage slug="procedures" />, ["MANAGER"]);
     expect(await screen.findByRole("heading", { name: "SOPs" })).toBeInTheDocument();
-    expect(await screen.findByText("Oil change · Pump 1")).toBeInTheDocument();
+    expect(await screen.findByText("Oil change")).toBeInTheDocument();
     expect(screen.getByText("PM-042")).toBeInTheDocument();
-    expect(screen.getByText("Maintenance")).toBeInTheDocument();
-    expect(urls(fn)).toContain("/api/v1/lookup?type=Procedure");
+    expect(urls(fn)).toContain("/api/v1/activities/lookup?type=Procedure");
   });
 
   it("says a switched-off module is off and sends no list request (US-001 AC-3)", async () => {
@@ -62,7 +61,7 @@ describe("ModulePage (SPEC-039 US-001, US-002)", () => {
   it("says when there are no items (US-002 AC-3)", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(stubJson({ "/api/v1/org-metadata": metadataFixture(), "/api/v1/lookup": { data: [], meta: { total: 0 } } })),
+      vi.fn(stubJson({ "/api/v1/org-metadata": metadataFixture(), "/api/v1/activities/lookup": { data: [], meta: { total: 0 } } })),
     );
     renderWithSession(<ModulePage slug="inspections" />, ["SUPERVISOR"]);
     expect(await screen.findByText("No inspections yet.")).toBeInTheDocument();
@@ -88,7 +87,7 @@ describe("ModulePage (SPEC-039 US-001, US-002)", () => {
       return new Response("{}", { status: 404 });
     });
     vi.stubGlobal("fetch", fn);
-    renderWithSession(<ModulePage slug="tasks" />, ["ORG_ADMIN"]);
+    renderWithSession(<ModulePage slug="activities" />, ["ORG_ADMIN"]);
     expect(await screen.findByText("Task 1")).toBeInTheDocument();
     expect(urls(fn)).toContain("/api/v1/activities?limit=50");
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
@@ -97,24 +96,29 @@ describe("ModulePage (SPEC-039 US-001, US-002)", () => {
   });
 
   it("opens an item with its attributes, read-only where the role has Read (SPEC-040 US-002 AC-2)", async () => {
+    const INSP_LOOKUP = {
+      data: [{ id: "i1", templateId: "INS-001", title: "Daily check", type: "INSPECTION", status: "PUBLISHED", category: "SAFETY", assetName: null, updatedAt: "2026-11-02T10:00:00Z", createdByName: "Sam Ortiz" }],
+      meta: { total: 1 },
+    };
     vi.stubGlobal(
       "fetch",
       vi.fn(
         stubJson({
           "/api/v1/org-metadata": metadataFixture(),
-          "/api/v1/lookup": LOOKUP,
-          "/api/v1/attributes/PROCEDURE/missing": { items: {} },
-          "/api/v1/attributes/PROCEDURE/p1": {
-            feature: "PROCEDURE",
-            contentId: "p1",
+          "/api/v1/activities/lookup": INSP_LOOKUP,
+          "/api/v1/attributes/INSPECTION/missing": { items: {} },
+          "/api/v1/attributes/INSPECTION/i1": {
+            feature: "INSPECTION",
+            contentId: "i1",
             attributes: [{ key: "allergen", label: "Allergen", kind: "TEXT", options: [], helpText: null, required: false, order: 1, access: "READ", value: "Nuts" }],
             missingRequired: [],
           },
         }),
       ),
     );
-    renderWithSession(<ModulePage slug="procedures" />, ["EXPERT"]);
-    fireEvent.click(await screen.findByText("Oil change · Pump 1"));
+    renderWithSession(<ModulePage slug="inspections" />, ["EXPERT"]);
+    const items = await screen.findAllByText("Daily check");
+    fireEvent.click(items[0]);
     expect(await screen.findByText("Nuts")).toBeInTheDocument();
     expect(screen.getByText("Allergen")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save attributes" })).not.toBeInTheDocument();

@@ -33,8 +33,17 @@ export interface ActivityItem {
   assignedToName: string | null;
   dueDate: string | null;
   assetFullPath: string | null;
+  type?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ActivityCounts {
+  assigned: number;
+  inReview: number;
+  completed: number;
+  drafts: number;
+  cancelled: number;
 }
 
 export interface ActivityPage {
@@ -49,11 +58,11 @@ export function useLookupList(userId: string, type: LookupType | null) {
   return useQuery({
     queryKey: ["work", "lookup", userId, type],
     queryFn: async () => {
-      const res = await apiFetch<LookupResponse>(`/lookup?type=${encodeURIComponent(type as string)}`);
-      // Lookup's `Procedure` filter also returns guides (the mobile chips rely on that). A module
-      // page lists its own type only, so a guide is not shown under Procedures (or SOPs).
+      const res = await apiFetch<LookupResponse>(`/activities/lookup?type=${encodeURIComponent(type as string)}`);
       const want = (type as string).toUpperCase();
-      const data = res.data.filter((i) => i.type === want);
+      const data = want === "PROCEDURE"
+        ? res.data.filter((i) => i.type === "PROCEDURE" || i.type === "GUIDE")
+        : res.data.filter((i) => i.type === want);
       return { ...res, data, meta: { ...res.meta, total: data.length } };
     },
     enabled: type !== null,
@@ -89,6 +98,13 @@ export function useAuditList(userId: string, enabled: boolean) {
   });
 }
 
+export function useDraftList(userId: string) {
+  return useQuery({
+    queryKey: ["work", "drafts", userId],
+    queryFn: () => apiFetch<{ data: ActivityItem[] }>("/activities/drafts"),
+  });
+}
+
 export function useTaskList(userId: string, enabled: boolean) {
   return useInfiniteQuery({
     queryKey: ["work", "tasks", userId],
@@ -100,5 +116,31 @@ export function useTaskList(userId: string, enabled: boolean) {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     enabled,
+  });
+}
+
+export function useActivityCounts() {
+  return useQuery({
+    queryKey: ["work", "activity-counts"],
+    queryFn: () => apiFetch<ActivityCounts>("/activities/counts"),
+  });
+}
+
+export interface MyTaskItem {
+  id: string;
+  title: string;
+  status: string;
+  type: string;
+  assignedToName: string | null;
+  assetFullPath: string | null;
+  dueDate: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export function useMyAssignedTasks() {
+  return useQuery({
+    queryKey: ["work", "my-tasks"],
+    queryFn: () => apiFetch<{ data: MyTaskItem[] }>("/activities/my-tasks"),
   });
 }

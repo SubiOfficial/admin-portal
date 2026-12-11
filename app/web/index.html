@@ -7,6 +7,19 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>AiQMate Portal</title>
+    <style>
+      /* Global smooth transitions */
+      * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+      button, a, select, input { transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, color 150ms ease, opacity 150ms ease; }
+      .fui-DialogSurface { animation: dialogIn 250ms ease-out !important; }
+      @keyframes dialogIn { from { opacity: 0; transform: scale(0.96) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+      .fui-DialogBackdrop { animation: backdropIn 200ms ease-out !important; }
+      @keyframes backdropIn { from { opacity: 0; } to { opacity: 1; } }
+      /* Smooth scrolling */
+      html { scroll-behavior: smooth; }
+      /* Page content fade in */
+      @keyframes pageIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
   </head>
   <body>
     <div id="root"></div>

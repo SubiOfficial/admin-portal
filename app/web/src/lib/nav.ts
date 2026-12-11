@@ -172,6 +172,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     built: false,
     summary: "Subscription models, payment terms and seat limits.",
   },
+  {
+    key: "settings",
+    label: "Settings",
+    href: "/settings",
+    icon: "settings",
+    roles: ALL_TENANT,
+    built: true,
+    summary: "Time zone and display preferences for the portal.",
+  },
 ];
 
 /** The entries a user with `roles` sees. Unbuilt entries are left out unless `showUnbuilt`. */
@@ -212,19 +221,26 @@ export function workNavFor(roles: readonly Role[], showUnbuilt: boolean, meta: E
 }
 
 export interface NavSection {
-  id: "top" | "work" | "admin";
+  id: "top" | "work" | "admin" | "insights" | "other";
   /** Shown as a section header; the first section has none. */
   title: string | null;
   items: NavItem[];
 }
 
-/** The whole menu: Dashboard, then Work, then everything else the role may open. Empty sections are dropped. */
+const INSIGHTS_KEYS = new Set(["monitoring", "trail", "reports"]);
+const ADMIN_KEYS = new Set(["contacts", "configuration", "approvals", "hierarchy", "users", "notifications", "expert", "platform", "tenants", "subscriptions", "settings"]);
+
 export function navSections(roles: readonly Role[], showUnbuilt: boolean, meta: EffectiveMetadata | undefined): NavSection[] {
   const all = navFor(roles, showUnbuilt);
+  const insights = all.filter((i) => INSIGHTS_KEYS.has(i.key));
+  const admin = all.filter((i) => ADMIN_KEYS.has(i.key));
+  const other = all.filter((i) => i.key !== "dashboard" && !INSIGHTS_KEYS.has(i.key) && !ADMIN_KEYS.has(i.key));
   const sections: NavSection[] = [
     { id: "top", title: null, items: all.filter((i) => i.key === "dashboard") },
     { id: "work", title: "Work", items: workNavFor(roles, showUnbuilt, meta) },
-    { id: "admin", title: null, items: all.filter((i) => i.key !== "dashboard") },
+    ...(insights.length > 0 ? [{ id: "insights" as const, title: "Insights", items: insights }] : []),
+    ...(admin.length > 0 ? [{ id: "admin" as const, title: "Administration", items: admin }] : []),
+    ...(other.length > 0 ? [{ id: "other" as const, title: null, items: other }] : []),
   ];
   return sections.filter((s) => s.items.length > 0);
 }

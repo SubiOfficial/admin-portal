@@ -39,18 +39,39 @@ export type DashboardSummary =
       activities: Activity[];
     };
 
-export function useDashboardHome(userId: string) {
+export function useDashboardHome(userId: string, days?: number) {
+  const q = days && days > 0 ? `?days=${days}` : "";
   return useQuery({
-    queryKey: ["dashboard", "home", userId],
-    queryFn: () => apiFetch<DashboardHome>("/dashboard/home"),
+    queryKey: ["dashboard", "home", userId, days ?? 0],
+    queryFn: () => apiFetch<DashboardHome>(`/dashboard/home${q}`),
   });
 }
 
-export function useDashboardSummary(userId: string, enabled: boolean) {
+export function useDashboardSummary(userId: string, enabled: boolean, days?: number) {
+  const q = days && days > 0 ? `?days=${days}` : "";
   return useQuery({
-    queryKey: ["dashboard", "summary", userId],
-    queryFn: () => apiFetch<DashboardSummary>("/dashboard/summary"),
+    queryKey: ["dashboard", "summary", userId, days ?? 0],
+    queryFn: () => apiFetch<DashboardSummary>(`/dashboard/summary${q}`),
     enabled,
+  });
+}
+
+export interface MyTask {
+  id: string;
+  title: string;
+  status: string;
+  type: string;
+  assignedTo: string | null;
+  dueDate: string | null;
+  asset: string | null;
+  createdAt: string;
+}
+
+export function useMyOpenTasks(userId: string) {
+  return useQuery({
+    queryKey: ["dashboard", "my-tasks", userId],
+    queryFn: () => apiFetch<MyTask[]>("/dashboard/my-tasks"),
+    refetchInterval: 60_000,
   });
 }
 

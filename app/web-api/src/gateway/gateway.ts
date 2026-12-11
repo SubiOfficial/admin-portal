@@ -3,7 +3,21 @@ import * as https from 'https';
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 
 /** The /api/v1 paths web-api serves itself. Everything else under /api/v1 goes to api-service. */
-export const OWNED_PREFIXES = ['/api/v1/attributes', '/api/v1/org-admin/attributes', '/api/v1/web-api'] as const;
+export const OWNED_PREFIXES = [
+  '/api/v1/attributes',
+  '/api/v1/org-admin/attributes',
+  '/api/v1/org-admin/metadata',
+  '/api/v1/org-admin/overview',
+  '/api/v1/org-admin/trail',
+  '/api/v1/org-admin/contacts',
+  '/api/v1/dashboard',
+  '/api/v1/activities',
+  '/api/v1/procedures',
+  '/api/v1/routines',
+  '/api/v1/audits',
+  '/api/v1/platform',
+  '/api/v1/web-api',
+] as const;
 
 export function isOwnedPath(url: string): boolean {
   const p = url.split('?')[0];

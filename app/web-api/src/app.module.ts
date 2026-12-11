@@ -8,13 +8,29 @@ import { ContentLookup } from './attributes/content-lookup.service';
 import { ItemAttributesService } from './attributes/item-attributes.service';
 import { AuthGuard } from './auth/auth.guard';
 import { SETTINGS, WebApiSettings, readSettings } from './config/settings';
+import { ApiServiceClient } from './gateway/api-service-client';
+import { DashboardController } from './dashboard/dashboard.controller';
 import { HealthController } from './health/health.controller';
+import { OrgAdminController } from './org-admin/org-admin.controller';
+import { OrgMetadataController } from './org-admin/org-metadata.controller';
+import { PlatformController } from './platform/platform.controller';
 import { PrismaModule } from './prisma/prisma.module';
+import { UsersController } from './users/users.controller';
+import { WorkController } from './work/work.controller';
 
-/** web-api (ADR-015): the portal's own backend. Routes it does not own are forwarded (gateway.ts). */
 @Module({
   imports: [PrismaModule, JwtModule.register({})],
-  controllers: [HealthController, OrgAdminAttributesController, AttributesController],
+  controllers: [
+    HealthController,
+    UsersController,
+    DashboardController,
+    WorkController,
+    OrgAdminController,
+    OrgMetadataController,
+    OrgAdminAttributesController,
+    AttributesController,
+    PlatformController,
+  ],
   providers: [
     { provide: SETTINGS, useFactory: (): WebApiSettings => readSettings() },
     { provide: APP_GUARD, useClass: AuthGuard },
@@ -22,6 +38,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ContentLookup,
     AttributeDefinitionsService,
     ItemAttributesService,
+    ApiServiceClient,
   ],
 })
 export class AppModule {}

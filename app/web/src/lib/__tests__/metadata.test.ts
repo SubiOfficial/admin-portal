@@ -18,7 +18,7 @@ describe("MODULE_REGISTRY", () => {
   });
 
   it("finds a module by its slug and builds its href", () => {
-    expect(moduleBySlug("tasks")?.key).toBe("TASK");
+    expect(moduleBySlug("activities")?.key).toBe("TASK");
     expect(moduleBySlug("nope")).toBeUndefined();
     expect(moduleHref("AREA_MAP")).toBe("/work/area-maps");
   });

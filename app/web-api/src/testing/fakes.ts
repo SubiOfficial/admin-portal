@@ -131,6 +131,8 @@ export function fakeCorePrisma(seed: { orgs?: Row[]; content?: Partial<Record<st
     activity: table('activity'),
     audit: table('audit'),
     bda: table('bda'),
+    $queryRaw: jest.fn(async () => []),
     $queryRawUnsafe: jest.fn(async () => [{ '?column?': 1 }]),
+    $executeRaw: jest.fn(async () => 0),
   };
 }

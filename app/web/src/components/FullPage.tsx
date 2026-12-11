@@ -1,8 +1,7 @@
-// A centred card for pages outside the shell: sign-in problems, signed out, no access, errors.
-
-import { Card, Spinner, Text, makeStyles, tokens } from "@fluentui/react-components";
+import { Card, Text, makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactNode } from "react";
 import { Logo } from "./Logo";
+import AppLoader from "./AppLoader";
 
 const useStyles = makeStyles({
   page: {
@@ -45,15 +44,13 @@ export function FullPage({
     <main className={s.page}>
       <div className={s.column}>
         <div className={s.logo}>
-          <Logo size={36} />
+          <Logo size={180} withWord={false} />
         </div>
         <Card className={s.card}>
           {icon}
           <Text as="h1" size={500} weight="semibold">
             {title}
           </Text>
-          {/* A div, not a <p>: callers pass forms and message bars, which may not sit inside a
-              paragraph (the browser logged it as invalid nesting). */}
           {children && <div className={s.body}>{children}</div>}
           {actions && <div className={s.actions}>{actions}</div>}
         </Card>
@@ -62,11 +59,6 @@ export function FullPage({
   );
 }
 
-export function FullPageSpinner({ label = "Loading" }: { label?: string }) {
-  const s = useStyles();
-  return (
-    <main className={s.page} aria-busy="true">
-      <Spinner label={label} />
-    </main>
-  );
+export function FullPageSpinner({ label = "Loading AiQMate data…" }: { label?: string }) {
+  return <AppLoader theme="light" message={label} fullScreen size={360} />;
 }

@@ -34,7 +34,7 @@ export const DEV_IDENTITY_KEY = "aiqmate.portal.devIdentity";
  */
 export const CLIENT_HEADER = "X-AiQ-Client";
 export const CLIENT_NAME = "web";
-export const DEV_ORG_ID = "demo-org";
+export const DEV_ORG_ID = "org-c1001";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

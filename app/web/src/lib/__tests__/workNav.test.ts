@@ -12,7 +12,7 @@ describe("workNavFor (SPEC-039 US-001)", () => {
       "Procedures",
       "Routines",
       "Inspections",
-      "Tasks",
+      "Activities",
       "Guides",
       "Breakdown analyses",
       "Audits",
@@ -28,7 +28,7 @@ describe("workNavFor (SPEC-039 US-001)", () => {
   it("uses the tenant's names and order (AC-2)", () => {
     const m = metadataFixture({ PROCEDURE: { singular: "SOP", plural: "SOPs", order: 5 }, TASK: { order: 4 }, GUIDE: { order: 1 } });
     const items = workNavFor(["MANAGER"], false, m);
-    expect(labels(items)).toEqual(["Guides", "Routines", "Inspections", "Tasks", "SOPs", "Breakdown analyses", "Audits"]);
+    expect(labels(items)).toEqual(["Guides", "Routines", "Inspections", "Activities", "SOPs", "Breakdown analyses", "Audits"]);
     expect(items.find((i) => i.label === "SOPs")?.href).toBe("/work/procedures");
   });
 
@@ -53,10 +53,10 @@ describe("workNavFor (SPEC-039 US-001)", () => {
 describe("navSections", () => {
   it("puts Dashboard first, then Work, then the rest", () => {
     const s = navSections(["ORG_ADMIN"], false, metadataFixture());
-    expect(s.map((x) => x.id)).toEqual(["top", "work", "admin"]);
+    expect(s.map((x) => x.id)).toEqual(["top", "work", "insights", "admin"]);
     expect(s[0].items.map((i) => i.key)).toEqual(["dashboard"]);
     expect(s[1].title).toBe("Work");
-    expect(s[2].items.map((i) => i.key)).toContain("configuration");
+    expect(s.find((x) => x.id === "admin")!.items.map((i) => i.key)).toContain("configuration");
   });
 
   it("gives the Super Admin only the platform section", () => {

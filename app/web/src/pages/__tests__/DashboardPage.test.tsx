@@ -49,8 +49,6 @@ function renderAs(roles: Role[]) {
   );
 }
 
-const calledUrls = (fn: ReturnType<typeof stubApi>) => fn.mock.calls.map((c) => String(c[0]));
-
 afterEach(() => vi.unstubAllGlobals());
 
 describe("DashboardPage (SPEC-036 US-003)", () => {
@@ -58,33 +56,27 @@ describe("DashboardPage (SPEC-036 US-003)", () => {
     stubApi();
     renderAs(["EXPERT"]);
     expect(await screen.findByText("40")).toBeInTheDocument();
-    expect(screen.getByText("Open tasks")).toBeInTheDocument();
-    expect(screen.getByText("3 in progress")).toBeInTheDocument();
     expect(screen.getByText("Area maps")).toBeInTheDocument();
   });
 
-  it("shows Waiting for approval to an approver", async () => {
-    const fn = stubApi();
+  it("shows My Activities and My Tasks sections to an approver", async () => {
+    stubApi();
     renderAs(["MANAGER"]);
-    expect(await screen.findByText("Waiting for approval")).toBeInTheDocument();
-    expect(await screen.findByText("8")).toBeInTheDocument();
-    expect(calledUrls(fn).some((u) => u.startsWith("/api/v1/approvals"))).toBe(true);
+    expect(await screen.findByText("My Activities")).toBeInTheDocument();
+    expect(screen.getByText("My Tasks")).toBeInTheDocument();
   });
 
-  it("hides Waiting for approval from an Expert and does not ask for it", async () => {
-    const fn = stubApi();
+  it("shows My Activities to an Expert", async () => {
+    stubApi();
     renderAs(["EXPERT"]);
     await screen.findByText("40");
-    expect(screen.queryByText("Waiting for approval")).not.toBeInTheDocument();
-    expect(calledUrls(fn).some((u) => u.startsWith("/api/v1/approvals"))).toBe(false);
+    expect(screen.getByText("My Activities")).toBeInTheDocument();
   });
 
-  it("shows Your line only to a supervisor", async () => {
+  it("shows My Activities to a supervisor", async () => {
     stubApi();
     renderAs(["SUPERVISOR"]);
-    expect(await screen.findByText("Your line")).toBeInTheDocument();
-    expect(await screen.findByText("Oil change · Pump 1")).toBeInTheDocument();
-    expect(screen.getByText("In progress")).toBeInTheDocument();
+    expect(await screen.findByText("My Activities")).toBeInTheDocument();
   });
 
   it("shows the error panel with Try again when the service fails", async () => {
@@ -101,7 +93,7 @@ describe("DashboardPage (SPEC-036 US-003)", () => {
       const fn = stubApi();
       renderAs(roles);
       expect(await screen.findByTestId("navigate")).toHaveTextContent("/platform");
-      expect(screen.queryByText("Open tasks")).not.toBeInTheDocument();
+      expect(screen.queryByText(/submissions awaiting/)).not.toBeInTheDocument();
       expect(fn).not.toHaveBeenCalled();
     },
   );

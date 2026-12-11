@@ -1,17 +1,53 @@
-html,
-body,
-#root {
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  --aiq-bg: #F5F6F8;
+  --aiq-card-bg: #ffffff;
+  --aiq-card-border: #E2E5EA;
+  --aiq-card-radius: 10px;
+  --aiq-card-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 12px -6px rgba(16,24,40,.08);
+  --aiq-primary: #1F3A5F;
+  --aiq-text: #111827;
+  --aiq-text-secondary: #5A6270;
+  --aiq-text-muted: #9CA3AF;
+  --aiq-success: #1E7A46;
+  --aiq-warning: #B26A00;
+  --aiq-danger: #B42318;
+  --aiq-info: #1F5FBF;
+  --aiq-header-bg: #F8F9FB;
+  --aiq-hover-bg: #F9FAFB;
+  --aiq-active-bg: #EEF2F7;
+}
+
+html, body, #root {
   margin: 0;
   min-height: 100%;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 
 body {
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  color: var(--aiq-text);
 }
 
-*,
-*::before,
-*::after {
+*, *::before, *::after {
   box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--aiq-primary);
+  outline-offset: 2px;
+}
+
+button, [role="button"] {
+  min-height: 36px;
+}
+
+@media (pointer: coarse) {
+  button, [role="button"], a {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

@@ -44,13 +44,13 @@ describe("fetchSession", () => {
     expect(window.sessionStorage.getItem(SIGN_IN_ATTEMPT_KEY)).toBeNull();
   });
 
-  it("dev: builds the session from the picked role without calling the API", async () => {
-    const fn = vi.fn();
+  it("dev: tries the API and falls back to the synthetic session on error", async () => {
+    const fn = vi.fn(async () => new Response("", { status: 500 }));
     vi.stubGlobal("fetch", fn);
     setAuthMode("dev");
     writeDevRole("EXPERT");
     await expect(fetchSession()).resolves.toEqual(devSession("EXPERT"));
-    expect(fn).not.toHaveBeenCalled();
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it("dev: no picked role means NoDevIdentity", async () => {

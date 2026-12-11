@@ -50,7 +50,7 @@ export const MODULE_REGISTRY: Readonly<Record<ModuleKey, ModuleDef>> = {
   PROCEDURE: { key: "PROCEDURE", slug: "procedures", singular: "Procedure", plural: "Procedures", icon: "procedure", source: { kind: "lookup", type: "Procedure" }, supportsCustomFields: true },
   ROUTINE: { key: "ROUTINE", slug: "routines", singular: "Routine", plural: "Routines", icon: "routine", source: { kind: "lookup", type: "Routine" }, supportsCustomFields: true },
   INSPECTION: { key: "INSPECTION", slug: "inspections", singular: "Inspection", plural: "Inspections", icon: "inspection", source: { kind: "lookup", type: "Inspection" }, supportsCustomFields: true },
-  TASK: { key: "TASK", slug: "tasks", singular: "Task", plural: "Tasks", icon: "task", source: { kind: "activities" }, supportsCustomFields: true },
+  TASK: { key: "TASK", slug: "activities", singular: "Activity", plural: "Activities", icon: "task", source: { kind: "activities" }, supportsCustomFields: true },
   GUIDE: { key: "GUIDE", slug: "guides", singular: "Guide", plural: "Guides", icon: "guide", source: { kind: "lookup", type: "Guide" }, supportsCustomFields: false },
   BDA: { key: "BDA", slug: "bda", singular: "Breakdown analysis", plural: "Breakdown analyses", icon: "bda", source: { kind: "lookup", type: "BDA" }, supportsCustomFields: true },
   AUDIT: { key: "AUDIT", slug: "audits", singular: "Audit", plural: "Audits", icon: "audit", source: { kind: "audits" }, supportsCustomFields: false },

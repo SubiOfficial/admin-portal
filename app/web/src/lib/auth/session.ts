@@ -68,10 +68,14 @@ export async function fetchSession(): Promise<Session> {
   if (getAuthMode() === "dev") {
     const role = readDevRole();
     if (!role) throw new NoDevIdentity();
-    return devSession(role);
+    try {
+      const me = await apiFetch<MeResponse>("/users/me");
+      return sessionFromMe(me);
+    } catch {
+      return devSession(role);
+    }
   }
   const me = await apiFetch<MeResponse>("/users/me");
-  // Signed in and the session held: a later 401 (expiry) may start sign-in again (client.ts loop guard).
   clearSignInAttempt();
   return sessionFromMe(me);
 }

@@ -5,7 +5,7 @@ const keys = (items: { key: string }[]) => items.map((i) => i.key);
 
 describe("navFor (FR-WEB-030..031)", () => {
   it("shows only built modules when unbuilt entries are off (Production)", () => {
-    expect(keys(navFor(["ORG_ADMIN"], false))).toEqual(["dashboard", "monitoring", "trail", "contacts", "configuration"]);
+    expect(keys(navFor(["ORG_ADMIN"], false))).toEqual(["dashboard", "monitoring", "trail", "contacts", "configuration", "settings"]);
     expect(keys(navFor(["SUPER_ADMIN"], false))).toEqual(["platform", "tenants"]);
   });
 
@@ -23,6 +23,7 @@ describe("navFor (FR-WEB-030..031)", () => {
       "reports",
       "expert",
       "notifications",
+      "settings",
     ]);
     expect(k).not.toContain("platform");
     expect(k).not.toContain("tenants");

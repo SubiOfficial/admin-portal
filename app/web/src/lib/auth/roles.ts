@@ -13,7 +13,6 @@ const RANK: Record<Role, number> = {
   OPERATOR: 1,
 };
 
-/** FR-WEB-011. Operators work on the phone; the portal is for everyone else. */
 export const PORTAL_ROLES: readonly Role[] = ["SUPER_ADMIN", "ORG_ADMIN", "MANAGER", "SUPERVISOR", "EXPERT"];
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -68,7 +67,7 @@ export function hasAnyRole(roles: readonly Role[], allowed: readonly Role[]): bo
 // whoever's highest role is SUPER_ADMIN is platform-only, whatever else they hold.
 
 /** Roles that work inside a customer organisation and may see its data. */
-export const TENANT_ROLES: readonly Role[] = ["ORG_ADMIN", "MANAGER", "SUPERVISOR", "EXPERT"];
+export const TENANT_ROLES: readonly Role[] = ["ORG_ADMIN", "MANAGER", "SUPERVISOR", "EXPERT", "OPERATOR"];
 
 export function isPlatformRole(roles: readonly Role[]): boolean {
   return primaryRole(roles) === "SUPER_ADMIN";

@@ -24,7 +24,11 @@ import {
 } from "@fluentui/react-components";
 import { Dismiss24Regular } from "@fluentui/react-icons";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { AttributesForm } from "@/components/AttributesForm";
+import { TasksListPage } from "@/components/TasksListPage";
+import { ProceduresListPage } from "@/components/ProceduresListPage";
+import { ModuleListPage } from "@/components/ModuleListPage";
 import { ErrorPanel, LoadingTiles, PageHeader, usePanelStyles } from "@/components/Panels";
 import { RequireRoles } from "@/components/RequireRoles";
 import { TextLink } from "@/components/TextLink";
@@ -40,9 +44,7 @@ import {
   useAuditList,
   useLookupList,
   useTaskList,
-  type ActivityItem,
   type AuditItem,
-  type LookupItem,
 } from "@/lib/api/work";
 import { useSession } from "@/lib/auth/session";
 import { formatDay, formatMoment, humanizeEnum } from "@/lib/format";
@@ -67,6 +69,45 @@ interface Selected {
   id: string;
   title: string;
   details: [string, string][];
+}
+
+function ProceduresListView({ plural }: { plural: string }) {
+  const session = useSession();
+  const navigate = useNavigate();
+  const type = "Procedure" as const;
+  const list = useLookupList(session.user.id, type);
+  const metadata = useOrgMetadata(session.user.id, session.roles);
+  const orgName = (metadata.data as Record<string, unknown> | undefined)?.orgName as string | undefined;
+  return (
+    <ProceduresListPage
+      items={list.data?.data ?? []}
+      isLoading={list.isPending}
+      orgName={orgName}
+      title={plural}
+      onOpen={(item) => void navigate({ to: `/work/procedures/${item.id}` })}
+    />
+  );
+}
+
+function TasksListView({ plural, def }: { plural: string; def: ModuleDef }) {
+  const session = useSession();
+  const list = useTaskList(session.user.id, true);
+  const items = list.data?.pages.flatMap((pg) => pg.data) ?? [];
+  const metadata = useOrgMetadata(session.user.id, session.roles);
+  const orgName = (metadata.data as Record<string, unknown> | undefined)?.orgName as string | undefined;
+  const missing = useMissingIds(featureForModule(def.key), items.map((t) => t.id));
+  return (
+    <TasksListPage
+      items={items}
+      isLoading={list.isPending}
+      orgName={orgName}
+      title={plural}
+      hasMore={list.hasNextPage}
+      isFetchingMore={list.isFetchingNextPage}
+      onLoadMore={() => void list.fetchNextPage()}
+      missingIds={missing}
+    />
+  );
 }
 
 function MessageCard({ title, body }: { title: string; body: string }) {
@@ -130,62 +171,46 @@ function ItemRow({ onOpen, children }: { onOpen: () => void; children: ReactNode
   );
 }
 
-function LookupTable({ def, plural, onOpen }: { def: ModuleDef; plural: string; onOpen: (sel: Selected) => void }) {
-  const p = usePanelStyles();
-  const s = useStyles();
+function LookupList({ def, plural, onOpen }: { def: ModuleDef; plural: string; onOpen: (sel: Selected) => void }) {
   const session = useSession();
+  const navigate = useNavigate();
   const type = def.source?.kind === "lookup" ? def.source.type : null;
   const list = useLookupList(session.user.id, type);
-  const items = list.data?.data ?? [];
-  const missing = useMissingIds(featureForModule(def.key), items.map((i) => i.id));
-  if (list.isError) return <ErrorPanel error={list.error} onRetry={() => void list.refetch()} />;
-  if (!list.data) return <LoadingTiles count={2} />;
-  const open = (i: LookupItem) =>
+
+  const handleOpen = (item: { id: string; title: string; templateId?: string; status: string; category?: string | null; assetName?: string | null; updatedAt: string; createdByName?: string }) => {
+    if (def.key === "PROCEDURE") {
+      void navigate({ to: `/work/procedures/${item.id}` });
+      return;
+    }
+    if (def.key === "ROUTINE") {
+      void navigate({ to: `/work/routines/${item.id}` });
+      return;
+    }
     onOpen({
-      id: i.id,
-      title: i.title,
+      id: item.id,
+      title: item.title,
       details: [
-        ["Code", i.templateId || "No code"],
-        ["Status", humanizeEnum(i.status)],
-        ["Category", i.category ? humanizeEnum(i.category) : "No category"],
-        ["Asset", i.assetName ?? "All assets"],
-        ["Created by", i.createdByName || "Unknown"],
-        ["Updated", formatMoment(i.updatedAt)],
+        ["Code", item.templateId || "No code"],
+        ["Status", humanizeEnum(item.status)],
+        ["Category", item.category ? humanizeEnum(item.category) : "No category"],
+        ["Asset", item.assetName ?? "All assets"],
+        ["Created by", item.createdByName || "Unknown"],
+        ["Updated", formatMoment(item.updatedAt)],
       ],
     });
+  };
+
   return (
-    <Card className={p.card}>
-      {items.length === 0 ? (
-        <Text className={p.empty}>No {plural.toLowerCase()} yet.</Text>
-      ) : (
-        <div className={p.scroll}>
-          <Table aria-label={plural} size="medium" className={mergeClasses(p.table, p.tableWide)}>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Title</TableHeaderCell>
-                <TableHeaderCell>Code</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-                <TableHeaderCell>Category</TableHeaderCell>
-                <TableHeaderCell>Asset</TableHeaderCell>
-                <TableHeaderCell>Updated</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((i) => (
-                <ItemRow key={i.id} onOpen={() => open(i)}>
-                  <TitleCell title={i.title} missing={missing.has(i.id)} />
-                  <TableCell className={p.nowrap}>{i.templateId || "No code"}</TableCell>
-                  <TableCell className={p.nowrap}>{humanizeEnum(i.status)}</TableCell>
-                  <TableCell>{i.category ? humanizeEnum(i.category) : <span className={s.muted}>No category</span>}</TableCell>
-                  <TableCell className={s.wrap}>{i.assetName ?? <span className={s.muted}>All assets</span>}</TableCell>
-                  <TableCell className={p.nowrap}>{formatDay(i.updatedAt)}</TableCell>
-                </ItemRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </Card>
+    <ModuleListPage
+      moduleKey={def.key}
+      title={plural}
+      subtitle={`${plural} of your organisation. Open one to see its details and attributes.`}
+      items={list.data?.data}
+      isLoading={list.isPending}
+      isError={list.isError}
+      onRetry={() => void list.refetch()}
+      onOpen={handleOpen}
+    />
   );
 }
 
@@ -198,64 +223,6 @@ function LoadMore({ show, busy, onMore }: { show: boolean; busy: boolean; onMore
         {busy ? "Loading" : "Load more"}
       </Button>
     </div>
-  );
-}
-
-function TaskTable({ def, plural, onOpen }: { def: ModuleDef; plural: string; onOpen: (sel: Selected) => void }) {
-  const p = usePanelStyles();
-  const s = useStyles();
-  const session = useSession();
-  const list = useTaskList(session.user.id, true);
-  const items = list.data?.pages.flatMap((pg) => pg.data) ?? [];
-  const missing = useMissingIds(featureForModule(def.key), items.map((t) => t.id));
-  if (list.isError) return <ErrorPanel error={list.error} onRetry={() => void list.refetch()} />;
-  if (!list.data) return <LoadingTiles count={2} />;
-  const open = (t: ActivityItem) =>
-    onOpen({
-      id: t.id,
-      title: t.title,
-      details: [
-        ["Status", humanizeEnum(t.status)],
-        ["Assigned to", t.assignedToName ?? "Not assigned"],
-        ["Due", t.dueDate ? formatDay(t.dueDate) : "No due date"],
-        ["Asset", t.assetFullPath ?? "No asset"],
-        ["Created", formatMoment(t.createdAt)],
-      ],
-    });
-  return (
-    <Card className={p.card}>
-      {items.length === 0 ? (
-        <Text className={p.empty}>No {plural.toLowerCase()} yet.</Text>
-      ) : (
-        <>
-          <div className={p.scroll}>
-            <Table aria-label={plural} size="medium" className={mergeClasses(p.table, p.tableWide)}>
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Title</TableHeaderCell>
-                  <TableHeaderCell>Status</TableHeaderCell>
-                  <TableHeaderCell>Assigned to</TableHeaderCell>
-                  <TableHeaderCell>Due</TableHeaderCell>
-                  <TableHeaderCell>Asset</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((t) => (
-                  <ItemRow key={t.id} onOpen={() => open(t)}>
-                    <TitleCell title={t.title} missing={missing.has(t.id)} />
-                    <TableCell className={p.nowrap}>{humanizeEnum(t.status)}</TableCell>
-                    <TableCell className={s.wrap}>{t.assignedToName ?? <span className={s.muted}>Not assigned</span>}</TableCell>
-                    <TableCell className={p.nowrap}>{t.dueDate ? formatDay(t.dueDate) : <span className={s.muted}>No due date</span>}</TableCell>
-                    <TableCell className={s.wrap}>{t.assetFullPath ?? <span className={s.muted}>No asset</span>}</TableCell>
-                  </ItemRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <LoadMore show={list.hasNextPage} busy={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
-        </>
-      )}
-    </Card>
   );
 }
 
@@ -373,7 +340,6 @@ function ModuleContent({ def, meta }: { def: ModuleDef; meta: EffectiveMetadata 
   const plural = moduleName(meta, def.key, "plural");
   const singular = moduleName(meta, def.key, "singular");
 
-  // US-001 AC-3: switched off, the page says so and asks for nothing.
   if (!isModuleEnabled(meta, def.key)) {
     return <MessageCard title={plural} body={`${plural} is turned off for your organisation.`} />;
   }
@@ -383,15 +349,18 @@ function ModuleContent({ def, meta }: { def: ModuleDef; meta: EffectiveMetadata 
   const sub = featureForModule(def.key)
     ? `${plural} of your organisation. Open one to see its details and attributes.`
     : `${plural} of your organisation. Open one to see its details.`;
+  const isTask = def.source.kind === "activities";
+  const isProcedure = def.key === "PROCEDURE";
   return (
     <div className={p.page}>
-      <PageHeader title={plural} sub={sub} />
-      {def.source.kind === "activities" ? (
-        <TaskTable def={def} plural={plural} onOpen={setSelected} />
+      {isTask ? (
+        <TasksListView plural={plural} def={def} />
+      ) : isProcedure ? (
+        <ProceduresListView plural={plural} />
       ) : def.source.kind === "audits" ? (
-        <AuditTable def={def} plural={plural} onOpen={setSelected} />
+        <><PageHeader title={plural} sub={sub} /><AuditTable def={def} plural={plural} onOpen={setSelected} /></>
       ) : (
-        <LookupTable def={def} plural={plural} onOpen={setSelected} />
+        <LookupList def={def} plural={plural} onOpen={setSelected} />
       )}
       <ItemDrawer def={def} singular={singular} selected={selected} onClose={() => setSelected(null)} />
     </div>

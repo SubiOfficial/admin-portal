@@ -68,7 +68,7 @@ describe("Configuration: attributes and their access (US-001, US-005 AC-2)", () 
       "Procedures",
       "Routines",
       "Inspections",
-      "Tasks",
+      "Activities",
       "Audits",
       "Breakdown analyses",
     ]);
@@ -183,7 +183,7 @@ describe("Work lists (US-003 AC-4) and the Audits page", () => {
       }),
     );
     vi.stubGlobal("fetch", fn);
-    renderWithSession(<ModulePage slug="tasks" />, ["MANAGER"]);
+    renderWithSession(<ModulePage slug="activities" />, ["MANAGER"]);
     expect(await screen.findByText("Missing required attributes")).toBeInTheDocument();
     const row = screen.getByText("Fix pump").closest("tr") as HTMLElement;
     expect(within(row).getByText("Missing required attributes")).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe("Work lists (US-003 AC-4) and the Audits page", () => {
       return base(url);
     });
     vi.stubGlobal("fetch", fn);
-    renderWithSession(<ModulePage slug="tasks" />, ["MANAGER"]);
+    renderWithSession(<ModulePage slug="activities" />, ["MANAGER"]);
     const last = (await screen.findByText("Task 150")).closest("tr") as HTMLElement;
     expect(await within(last).findByText("Missing required attributes")).toBeInTheDocument();
     const calls = (fn.mock.calls as unknown as [string, RequestInit | undefined][]).filter((c) => String(c[0]) === "/api/v1/attributes/TASK/missing");

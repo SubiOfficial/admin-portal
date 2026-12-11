@@ -1,0 +1,106 @@
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;700&display=swap');
+
+/* ---------- Theme tokens ---------- */
+.aq-loader {
+  --aq-blue: #3c86a3;
+  --aq-cyan: #63d6d8;
+  --aq-bg: #ffffff;
+  --aq-ai: #0f172a;
+  --aq-msg: #5b6475;
+  --aq-blue-stroke: #3c86a3;
+  --aq-duration: 4.4s;
+}
+.aq-loader.aq-dark {
+  --aq-bg: #0d1b2a;
+  --aq-ai: #ffffff;
+  --aq-msg: #b6c2d4;
+  --aq-blue-stroke: #4e9dbd;
+}
+@media (prefers-color-scheme: dark) {
+  .aq-loader.aq-auto {
+    --aq-bg: #0d1b2a;
+    --aq-ai: #ffffff;
+    --aq-msg: #b6c2d4;
+    --aq-blue-stroke: #4e9dbd;
+  }
+}
+
+/* ---------- Layout ---------- */
+.aq-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: var(--aq-bg);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+}
+.aq-loader.aq-full {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+}
+.aq-loader svg {
+  max-width: 80vw;
+  height: auto;
+  overflow: visible;
+}
+.aq-msg {
+  font-size: 15px;
+  color: var(--aq-msg);
+  animation: aq-msg var(--aq-duration) ease-in-out infinite;
+}
+
+/* ---------- Animated parts ---------- */
+.aq-trace {
+  stroke-dasharray: 1500;
+  animation: aq-trace var(--aq-duration) ease-in-out infinite;
+}
+.aq-fill {
+  animation: aq-fill var(--aq-duration) ease-in-out infinite;
+}
+.aq-ai,
+.aq-letter {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.aq-ai {
+  fill: var(--aq-ai);
+  animation: aq-ai var(--aq-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+.aq-letter {
+  fill: var(--aq-cyan);
+  animation: aq-letter var(--aq-duration) cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+@keyframes aq-trace {
+  0% { stroke-dashoffset: 1500; opacity: 1; }
+  45% { stroke-dashoffset: 0; }
+  88% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes aq-fill {
+  0%, 40% { opacity: 0; }
+  55%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes aq-ai {
+  0%, 46% { opacity: 0; transform: scale(0.8); }
+  58%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@keyframes aq-letter {
+  0%, 55% { opacity: 0; transform: translateY(22px); }
+  66%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@keyframes aq-msg {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+/* Show the finished logo, still, for reduced-motion users */
+@media (prefers-reduced-motion: reduce) {
+  .aq-loader * { animation: none !important; }
+  .aq-trace { stroke-dasharray: none; }
+}

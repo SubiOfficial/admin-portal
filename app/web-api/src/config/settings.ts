@@ -2,12 +2,21 @@
 
 export type AuthMode = 'dev' | 'entra';
 
+export interface AzureSsoConfig {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string | null;
+  redirectUri: string;
+}
+
 export interface WebApiSettings {
   port: number;
   authMode: AuthMode;
   appEnv: string;
   jwtSecret: string;
   apiServiceUrl: string;
+  appUrl: string;
+  azure: AzureSsoConfig | null;
 }
 
 export function readSettings(env: NodeJS.ProcessEnv = process.env): WebApiSettings {
@@ -21,12 +30,24 @@ export function readSettings(env: NodeJS.ProcessEnv = process.env): WebApiSettin
   if (authMode === 'entra' && jwtSecret.length < 16) {
     throw new Error('JWT_SECRET is required (the same secret as api-service) when AUTH_MODE=entra');
   }
+  const appUrl = (env.APP_URL ?? `http://localhost:${env.PORT ?? 3100}`).replace(/\/+$/, '');
+  const azureTenantId = env.AZURE_TENANT_ID?.trim();
+  const azureClientId = env.AZURE_CLIENT_ID?.trim();
+  const azureClientSecret = env.AZURE_CLIENT_SECRET?.trim();
+  const redirectUri = env.WEB_AUTH_REDIRECT_URI?.trim() || `${appUrl}/api/v1/web-auth/callback`;
+  const azure: AzureSsoConfig | null =
+    azureTenantId && azureClientId
+      ? { tenantId: azureTenantId, clientId: azureClientId, clientSecret: azureClientSecret || null, redirectUri }
+      : null;
+
   return {
     port: Number(env.PORT ?? 3100) || 3100,
     authMode,
     appEnv,
     jwtSecret,
     apiServiceUrl: (env.API_SERVICE_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
+    appUrl,
+    azure,
   };
 }
 

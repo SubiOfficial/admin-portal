@@ -92,7 +92,7 @@ describe("MonitoringPage (SPEC-038 US-004)", () => {
   it("shows the organisation's counts with overdue tasks", async () => {
     vi.stubGlobal("fetch", vi.fn(stubJson({ "/api/v1/org-admin/overview": OVERVIEW })));
     renderWithSession(<MonitoringPage />, ["ORG_ADMIN"]);
-    expect(await screen.findByText("Tasks overdue")).toBeInTheDocument();
+    expect(await screen.findByText("Activities overdue")).toBeInTheDocument();
     expect(screen.getAllByText("Overdue").length).toBeGreaterThan(0);
     expect(screen.getByText("Pending approval")).toBeInTheDocument();
     expect(screen.getByText("Submitted for review")).toBeInTheDocument();

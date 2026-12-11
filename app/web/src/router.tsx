@@ -6,12 +6,16 @@ import { Outlet, createRootRouteWithContext, createRoute, createRouter, redirect
 import { AppShell } from "@/components/AppShell";
 import { AuthGate } from "@/components/AuthGate";
 import { ConfigGate } from "@/components/ConfigGate";
+import { SplashScreen } from "@/components/SplashScreen";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NoAccessPage } from "@/pages/NoAccessPage";
 import { NotBuiltPage } from "@/pages/NotBuiltPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlatformPage } from "@/pages/PlatformPage";
+import { ProcedureDetailPage } from "@/pages/ProcedureDetailPage";
+import { RoutineDetailPage } from "@/pages/RoutineDetailPage";
+import { TaskDetailPage } from "@/pages/TaskDetailPage";
 import { ActivityTrailPage } from "@/pages/ActivityTrailPage";
 import { CompanyContactsPage } from "@/pages/CompanyContactsPage";
 import { MonitoringPage } from "@/pages/MonitoringPage";
@@ -20,6 +24,9 @@ import { ModulePage } from "@/pages/ModulePage";
 import { TenantDetailPage } from "@/pages/TenantDetailPage";
 import { TenantsPage } from "@/pages/TenantsPage";
 import { SignInProblemPage } from "@/pages/SignInProblemPage";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { DraftsPage } from "@/pages/DraftsPage";
+import { PendingApprovalsPage } from "@/pages/PendingApprovalsPage";
 import { SignedOutPage } from "@/pages/SignedOutPage";
 
 interface RouterContext {
@@ -28,9 +35,11 @@ interface RouterContext {
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: () => (
-    <ConfigGate>
-      <Outlet />
-    </ConfigGate>
+    <SplashScreen>
+      <ConfigGate>
+        <Outlet />
+      </ConfigGate>
+    </SplashScreen>
   ),
 });
 
@@ -99,7 +108,42 @@ const moduleRoute = createRoute({
     return <ModulePage key={module} slug={module} />;
   },
 });
+const procedureDetailRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: "/work/procedures/$id",
+  component: function ProcedureDetailRoute() {
+    const { id } = procedureDetailRoute.useParams();
+    return <ProcedureDetailPage id={id} />;
+  },
+});
+const routineDetailRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: "/work/routines/$id",
+  component: function RoutineDetailRoute() {
+    const { id } = routineDetailRoute.useParams();
+    return <RoutineDetailPage id={id} />;
+  },
+});
+const activityDetailRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: "/work/activities/$id",
+  component: function ActivityDetailRoute() {
+    const { id } = activityDetailRoute.useParams();
+    return <TaskDetailPage id={id} />;
+  },
+});
+const taskDetailRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: "/work/tasks/$id",
+  component: function TaskDetailRoute() {
+    const { id } = taskDetailRoute.useParams();
+    return <TaskDetailPage id={id} />;
+  },
+});
 const configurationRoute = createRoute({ getParentRoute: () => portalRoute, path: "/configuration", component: ConfigurationPage });
+const settingsRoute = createRoute({ getParentRoute: () => portalRoute, path: "/settings", component: SettingsPage });
+const draftsRoute = createRoute({ getParentRoute: () => portalRoute, path: "/drafts", component: DraftsPage });
+const pendingApprovalsRoute = createRoute({ getParentRoute: () => portalRoute, path: "/pending-approvals", component: PendingApprovalsPage });
 
 const notBuiltRoute = createRoute({
   getParentRoute: () => portalRoute,
@@ -127,8 +171,15 @@ const routeTree = rootRoute.addChildren([
     monitoringRoute,
     trailRoute,
     contactsRoute,
+    procedureDetailRoute,
+    routineDetailRoute,
+    activityDetailRoute,
+    taskDetailRoute,
     moduleRoute,
     configurationRoute,
+    settingsRoute,
+    draftsRoute,
+    pendingApprovalsRoute,
     notBuiltRoute,
     notFoundRoute,
   ]),
