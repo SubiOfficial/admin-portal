@@ -19,8 +19,8 @@ async function bootstrap(): Promise<void> {
     const express = await import('express');
     const http = app.getHttpAdapter().getInstance();
     http.use(express.static(frontendDist));
-    http.get('*', (req: any, res: any, next: any) => {
-      if (req.path.startsWith('/api/')) return next();
+    http.use((req: any, res: any, next: any) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
       res.sendFile(join(frontendDist, 'index.html'));
     });
     new Logger('web-api').log(`Serving frontend from ${frontendDist}`);
