@@ -17,10 +17,13 @@ export class DashboardController {
     const days = Number(daysStr) || 0;
     const since = days > 0 ? new Date(Date.now() - days * 86400000) : null;
 
-    const [procedures, routines, inspections, bdas, taskCount, inProgress, audits] = await Promise.all([
+    const [procedures, guides, routines, inspections, bdas, taskCount, inProgress, audits, areaMaps, scheduled, finishedAhead, completedOnTime, delayedCompletion, pendingAction] = await Promise.all([
       since
-        ? this.cnt`SELECT COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text IN ('PUBLISHED', 'PENDING_APPROVAL') AND (template_mode IS NULL OR template_mode::text IN ('PROCEDURE', 'GUIDE')) AND created_at >= ${since}`
-        : this.cnt`SELECT COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text IN ('PUBLISHED', 'PENDING_APPROVAL') AND (template_mode IS NULL OR template_mode::text IN ('PROCEDURE', 'GUIDE'))`,
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text IN ('PUBLISHED', 'PENDING_APPROVAL') AND (template_mode IS NULL OR template_mode::text = 'PROCEDURE') AND created_at >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text IN ('PUBLISHED', 'PENDING_APPROVAL') AND (template_mode IS NULL OR template_mode::text = 'PROCEDURE')`,
+      since
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text IN ('PUBLISHED', 'PENDING_APPROVAL') AND template_mode::text = 'GUIDE' AND created_at >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text IN ('PUBLISHED', 'PENDING_APPROVAL') AND template_mode::text = 'GUIDE'`,
       since
         ? this.cnt`SELECT COUNT(*)::int AS c FROM routines WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text IN ('Published', 'PendingApproval') AND created_at >= ${since}`
         : this.cnt`SELECT COUNT(*)::int AS c FROM routines WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text IN ('Published', 'PendingApproval')`,
@@ -39,6 +42,24 @@ export class DashboardController {
       since
         ? this.cnt`SELECT COUNT(*)::int AS c FROM audit_definitions WHERE org_id = ${orgId} AND created_at >= ${since}`
         : this.cnt`SELECT COUNT(*)::int AS c FROM audit_definitions WHERE org_id = ${orgId}`,
+      since
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM area_maps WHERE org_id = ${orgId} AND status::text = 'ACTIVE' AND created_at >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM area_maps WHERE org_id = ${orgId} AND status::text = 'ACTIVE'`,
+      since
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND "createdAt" >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL`,
+      since
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text = 'COMPLETE' AND "completedAt"::date < "dueDate"::date AND "createdAt" >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text = 'COMPLETE' AND "completedAt"::date < "dueDate"::date`,
+      since
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text = 'COMPLETE' AND "completedAt"::date = "dueDate"::date AND "createdAt" >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text = 'COMPLETE' AND "completedAt"::date = "dueDate"::date`,
+      since
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text = 'COMPLETE' AND "completedAt"::date > "dueDate"::date AND "createdAt" >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text = 'COMPLETE' AND "completedAt"::date > "dueDate"::date`,
+      since
+        ? this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text IN ('OPEN', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'REDO_REQUIRED') AND "createdAt" >= ${since}`
+        : this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND "dueDate" IS NOT NULL AND status::text IN ('OPEN', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'REDO_REQUIRED')`,
     ]);
     return {
       kpis: {
@@ -48,7 +69,20 @@ export class DashboardController {
         inspections,
         bda: bdas,
         audits,
-        areaMaps: 0,
+        guides,
+        areaMaps,
+      },
+      schedule: {
+        total: scheduled,
+        onTimePct: scheduled > 0 ? Math.round(((completedOnTime + finishedAhead) / scheduled) * 100) : 0,
+        pastDueOpen: pendingAction,
+      },
+      activityOverview: {
+        scheduled,
+        completedOnTime,
+        finishedAhead,
+        delayedCompletion,
+        pendingAction,
       },
     };
   }
@@ -91,8 +125,8 @@ export class DashboardController {
         ? this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND (template_mode IS NULL OR template_mode::text IN ('PROCEDURE', 'GUIDE')) AND created_at >= ${since} GROUP BY status`
         : this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND (template_mode IS NULL OR template_mode::text IN ('PROCEDURE', 'GUIDE')) GROUP BY status`,
       since
-        ? this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND status::text IN ('OPEN', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'REDO_REQUIRED') AND "createdAt" >= ${since} GROUP BY status`
-        : this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND status::text IN ('OPEN', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'REDO_REQUIRED') GROUP BY status`,
+        ? this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND status::text IN ('OPEN', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'REDO_REQUIRED', 'COMPLETE') AND "createdAt" >= ${since} GROUP BY status`
+        : this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND status::text IN ('OPEN', 'IN_PROGRESS', 'SUBMITTED_FOR_REVIEW', 'REDO_REQUIRED', 'COMPLETE') GROUP BY status`,
       since
         ? this.core.$queryRaw<RecentActivity[]>`SELECT id, title, status::text, "assignedToName", "createdAt" FROM "Activity" WHERE "orgId" = ${orgId} AND "createdAt" >= ${since} ORDER BY "createdAt" DESC LIMIT 10`
         : this.core.$queryRaw<RecentActivity[]>`SELECT id, title, status::text, "assignedToName", "createdAt" FROM "Activity" WHERE "orgId" = ${orgId} ORDER BY "createdAt" DESC LIMIT 10`,

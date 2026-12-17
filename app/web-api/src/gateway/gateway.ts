@@ -10,13 +10,19 @@ export const OWNED_PREFIXES = [
   '/api/v1/org-admin/overview',
   '/api/v1/org-admin/trail',
   '/api/v1/org-admin/contacts',
+  '/api/v1/org-admin/users',
+  '/api/v1/org-admin/billing',
   '/api/v1/dashboard',
   '/api/v1/activities',
   '/api/v1/procedures',
   '/api/v1/routines',
   '/api/v1/audits',
   '/api/v1/platform',
+  '/api/v1/users',
+  '/api/v1/org-metadata',
+  '/api/v1/approvals',
   '/api/v1/web-api',
+  '/api/v1/web-auth',
 ] as const;
 
 export function isOwnedPath(url: string): boolean {

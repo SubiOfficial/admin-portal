@@ -44,7 +44,7 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   REJECTED: { bg: T.redTint, color: T.red },
 };
 
-const CANCEL_MIN_CHARS = 20;
+const CANCEL_MIN_CHARS = 10;
 
 const useStyles = makeStyles({
   page: { display: "flex", flexDirection: "column", gap: "20px", fontFamily: T.font },
@@ -130,11 +130,11 @@ function fmtTime(iso: string | null | undefined): string {
 }
 
 function dueInfo(due: string | null | undefined, status: string): { text: string; color: string } {
-  if (!due) return { text: "No due date", color: T.muted };
+  if (!due) return { text: "No scheduled date", color: T.muted };
   if (status === "COMPLETE") return { text: `${fmtDate(due)} - Done`, color: T.green };
   if (status === "CANCELLED") return { text: fmtDate(due), color: T.muted };
   const diff = Math.floor((new Date(due).getTime() - Date.now()) / 86400000);
-  if (diff < 0) return { text: `${fmtDate(due)} - ${Math.abs(diff)} days overdue`, color: T.red };
+  if (diff < 0) return { text: `${fmtDate(due)} - Late`, color: T.red };
   if (diff === 0) return { text: `${fmtDate(due)} - Today`, color: T.amber };
   if (diff === 1) return { text: `${fmtDate(due)} - Tomorrow`, color: T.muted };
   return { text: `${fmtDate(due)} - In ${diff} days`, color: T.muted };
@@ -149,7 +149,7 @@ function StatusChip({ status }: { status: string }) {
 const DETAIL_ICONS: Record<string, { path: string; color: string; bg: string }> = {
   "Assigned to": { path: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", color: "#1F4FC4", bg: "#EEF2FC" },
   "Asset": { path: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z", color: "#0E7C77", bg: "#E9F5F4" },
-  "Due date": { path: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM16 2v4M8 2v4M3 10h18", color: "#8A4B08", bg: "#FDF3E4" },
+  "Scheduled date": { path: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM16 2v4M8 2v4M3 10h18", color: "#8A4B08", bg: "#FDF3E4" },
   "Activity type": { path: "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M8 2h8v4H8V2zM9 14l2 2 4-4", color: "#6941C6", bg: "#F2EEFB" },
   "Created by": { path: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM16 21v-2a4 4 0 0 0-4-4 4 4 0 0 0-4 4v2", color: "#2D7A3E", bg: "#EAF5EC" },
   "Created on": { path: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM3 10h18", color: "#2D7A3E", bg: "#EAF5EC" },
@@ -273,7 +273,7 @@ function CancelDialog({ task, open, onClose, onCancelled }: { task: TaskDetail; 
             <Button onClick={() => { onClose(); setReason(""); setError(null); }}>Cancel</Button>
             <Button appearance="primary" style={{ backgroundColor: T.red, opacity: canSubmit ? 1 : 0.5 }} disabled={!canSubmit || mut.isPending}
               onClick={() => mut.mutate()}>
-              {mut.isPending ? "Cancelling..." : "Cancel Activity"}
+              {mut.isPending ? "Canceling..." : "Cancel Activity"}
             </Button>
           </DialogActions>
         </DialogBody>
@@ -282,7 +282,7 @@ function CancelDialog({ task, open, onClose, onCancelled }: { task: TaskDetail; 
   );
 }
 
-const SENDBACK_MIN_CHARS = 20;
+const SENDBACK_MIN_CHARS = 10;
 
 function SendBackDialog({ task, open, onClose }: { task: TaskDetail; open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
@@ -389,7 +389,7 @@ function TaskActions({ task, onRefresh }: { task: TaskDetail; onRefresh: () => v
       )}
       {st === "REDO_REQUIRED" && isHolder && (
         <div style={{ display: "flex", gap: "12px" }}>
-          <Button appearance="primary" style={{ backgroundColor: T.blue, flex: 1, height: "42px", fontWeight: 600 }} onClick={() => statusMut.mutate({ status: "IN_PROGRESS" })} disabled={statusMut.isPending}>Restart Task</Button>
+          <Button appearance="primary" style={{ backgroundColor: T.blue, flex: 1, height: "42px", fontWeight: 600 }} onClick={() => statusMut.mutate({ status: "IN_PROGRESS" })} disabled={statusMut.isPending}>Restart Activity</Button>
         </div>
       )}
       {st === "IN_PROGRESS" && isHolder && (
@@ -440,11 +440,12 @@ function buildTrackingEntries(task: TaskDetail): Array<{ icon: string; text: str
       const from = humanizeEnum(e.fromStatus ?? "");
       const to = humanizeEnum(e.toStatus ?? "");
       let text = `Status changed: ${from} to ${to}`;
-      if (e.toStatus === "IN_PROGRESS") text = "Activity started";
-      if (e.toStatus === "COMPLETE") text = "Activity completed";
-      if (e.toStatus === "CANCELLED") text = `Activity cancelled${e.note ? `: ${e.note}` : ""}`;
+      if (e.toStatus === "IN_PROGRESS" && e.fromStatus === "REDO_REQUIRED") text = "Restarted";
+      else if (e.toStatus === "IN_PROGRESS") text = "Started";
+      if (e.toStatus === "COMPLETE") text = "Approved";
+      if (e.toStatus === "CANCELLED") text = `Canceled${e.note ? `: ${e.note}` : ""}`;
       if (e.toStatus === "SUBMITTED_FOR_REVIEW") text = "Submitted for review";
-      if (e.toStatus === "REDO_REQUIRED") text = `Sent back for redo${e.note ? `: ${e.note}` : ""}`;
+      if (e.toStatus === "REDO_REQUIRED") text = `Redo Requested${e.note ? `: ${e.note}` : ""}`;
       entries.push({ icon: e.toStatus ?? "default", text, actor: e.actorName ?? "", time: e.occurredAt ?? "", ts: e.occurredAt ? new Date(e.occurredAt).getTime() : 0 });
     } else if (e.type === "REASSIGNED") {
       entries.push({ icon: "reassign", text: `Reassigned${e.note ? ` to ${e.note}` : ""}`, actor: e.actorName ?? "", time: e.occurredAt ?? "", ts: e.occurredAt ? new Date(e.occurredAt).getTime() : 0 });
@@ -918,6 +919,7 @@ export function TaskDetailPage({ id }: { id: string }) {
   const totalItems = (t.items ?? []).length;
   const itemsDone = (t.items ?? []).filter((i) => i.status === "COMPLETE").length;
   const isActive = !["COMPLETE", "CANCELLED"].includes(t.status);
+  const isOverdue = isActive && !!t.dueDate && new Date(t.dueDate).getTime() < Date.now();
   const trackingEntries = buildTrackingEntries(t);
 
   return (
@@ -942,6 +944,19 @@ export function TaskDetailPage({ id }: { id: string }) {
         Back to Activities
       </Button>
 
+      {/* Overdue banner */}
+      {isOverdue && (
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "14px 18px", backgroundColor: T.redTint, border: `1px solid ${T.red}20`, borderRadius: "12px" }}>
+          <div style={{ width: "36px", height: "36px", borderRadius: "10px", backgroundColor: "#fff", display: "grid", placeItems: "center", flexShrink: 0 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T.red} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          </div>
+          <div>
+            <div style={{ fontSize: "14px", fontWeight: 600, color: T.red }}>Overdue</div>
+            <div style={{ fontSize: "13px", color: "#7F1D1D" }}>This task was scheduled for {new Date(t.dueDate!).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} and is past its scheduled date.</div>
+          </div>
+        </div>
+      )}
+
       {/* ── Hero Card: Activity Details ── */}
       <div className={s.heroCard}>
         <div className={s.heroTop}>
@@ -950,6 +965,10 @@ export function TaskDetailPage({ id }: { id: string }) {
             {t.description && <Text className={s.desc}>{t.description}</Text>}
             <div className={s.badges}>
               <StatusChip status={t.status} />
+              {isOverdue && <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "3px 10px", borderRadius: "99px", fontSize: "12px", fontWeight: 600, backgroundColor: T.redTint, color: T.red }}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.red} strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                Late
+              </span>}
               {t.type && <Badge appearance="outline" size="small" style={{ borderColor: `${T.blue}50`, color: T.blue }}>{humanizeEnum(t.type)}</Badge>}
               {t.submissionIntent && <Badge appearance="tint" color="informative" size="small">{humanizeEnum(t.submissionIntent)}</Badge>}
             </div>
@@ -957,7 +976,12 @@ export function TaskDetailPage({ id }: { id: string }) {
           <div className={s.stats}>
             <div className={s.statBox}><Text className={s.statNum}>{totalItems}</Text><Text className={s.statLabel}>Items</Text></div>
             <div className={s.statBox}><Text className={s.statNum}>{itemsDone}</Text><Text className={s.statLabel}>Done</Text></div>
-            <div className={s.statBox}><Text className={s.statNum}>{t.assignments?.length ?? 0}</Text><Text className={s.statLabel}>Turns</Text></div>
+            <div className={s.statBox} style={t.status === "SUBMITTED_FOR_REVIEW" ? { backgroundColor: T.amberTint, border: `1px solid #F2E1CB` } : undefined}>
+              <Text className={s.statNum} style={t.status === "SUBMITTED_FOR_REVIEW" ? { color: T.amber } : undefined}>
+                {t.status === "COMPLETE" ? "Approved" : t.status === "SUBMITTED_FOR_REVIEW" ? "Pending" : t.validationStatus === "APPROVED" ? "Approved" : itemsDone === totalItems && totalItems > 0 ? "Ready" : "-"}
+              </Text>
+              <Text className={s.statLabel}>Approval</Text>
+            </div>
             {(t.redoCount ?? 0) > 0 && <div className={s.statBox} style={{ backgroundColor: T.redTint }}><Text className={s.statNum} style={{ color: T.red }}>{t.redoCount}</Text><Text className={s.statLabel} style={{ color: T.red }}>Redos</Text></div>}
           </div>
         </div>
@@ -968,7 +992,7 @@ export function TaskDetailPage({ id }: { id: string }) {
         <div className={s.grid3}>
           <DetailItem label="Assigned to" value={t.assignedToName} />
           <DetailItem label="Asset" value={t.assetFullPath} />
-          <DetailItem label="Due date" value={due.text} color={due.color} />
+          <DetailItem label="Scheduled date" value={due.text} color={due.color} />
           <DetailItem label="Activity type" value={t.type ? humanizeEnum(t.type) : null} />
           <DetailItem label="Created by" value={t.createdBy ? `${t.createdBy}` : null} />
           <DetailItem label="Created on" value={fmtDate(t.createdAt)} />
@@ -1090,7 +1114,7 @@ export function TaskDetailPage({ id }: { id: string }) {
                   <Text style={{ fontSize: "13px", fontFamily: T.font }}>{c.coverName}</Text>
                   <Text style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{fmtDate(c.startDate)} to {fmtDate(c.endDate)}</Text>
                 </div>
-                {c.cancelled && <Badge appearance="outline" size="small">Cancelled</Badge>}
+                {c.cancelled && <Badge appearance="outline" size="small">Canceled</Badge>}
               </div>
             ))}
           </div>
@@ -1122,7 +1146,7 @@ export function TaskDetailPage({ id }: { id: string }) {
 
       {/* ── Dialogs ── */}
       <ReassignDialog task={t} open={showReassign} onClose={() => setShowReassign(false)} onReassigned={() => { setToast("Operator reassigned"); setTimeout(() => setToast(null), 3000); }} />
-      <CancelDialog task={t} open={showCancel} onClose={() => setShowCancel(false)} onCancelled={() => { setToast(`"${t.title}" cancelled successfully`); setTimeout(() => { setToast(null); navigate({ to: "/work/activities" as never }); }, 2000); }} />
+      <CancelDialog task={t} open={showCancel} onClose={() => setShowCancel(false)} onCancelled={() => { setToast(`"${t.title}" canceled`); setTimeout(() => { setToast(null); navigate({ to: "/work/activities" as never }); }, 2000); }} />
     </div>
     </>
   );

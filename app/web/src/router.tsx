@@ -28,6 +28,8 @@ import { SettingsPage } from "@/pages/SettingsPage";
 import { DraftsPage } from "@/pages/DraftsPage";
 import { PendingApprovalsPage } from "@/pages/PendingApprovalsPage";
 import { SignedOutPage } from "@/pages/SignedOutPage";
+import { UsersPage } from "@/pages/UsersPage";
+import { BillingPage } from "@/pages/BillingPage";
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -144,6 +146,8 @@ const configurationRoute = createRoute({ getParentRoute: () => portalRoute, path
 const settingsRoute = createRoute({ getParentRoute: () => portalRoute, path: "/settings", component: SettingsPage });
 const draftsRoute = createRoute({ getParentRoute: () => portalRoute, path: "/drafts", component: DraftsPage });
 const pendingApprovalsRoute = createRoute({ getParentRoute: () => portalRoute, path: "/pending-approvals", component: PendingApprovalsPage });
+const usersRoute = createRoute({ getParentRoute: () => portalRoute, path: "/users", component: UsersPage });
+const billingRoute = createRoute({ getParentRoute: () => portalRoute, path: "/billing", component: BillingPage });
 
 const notBuiltRoute = createRoute({
   getParentRoute: () => portalRoute,
@@ -180,6 +184,8 @@ const routeTree = rootRoute.addChildren([
     settingsRoute,
     draftsRoute,
     pendingApprovalsRoute,
+    usersRoute,
+    billingRoute,
     notBuiltRoute,
     notFoundRoute,
   ]),

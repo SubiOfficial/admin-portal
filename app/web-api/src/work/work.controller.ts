@@ -709,8 +709,51 @@ export class WorkController {
   }
 
   @Get('approvals')
-  async approvals() {
-    return { total: 0, data: [] };
+  async approvals(
+    @Req() req: Request,
+    @Query('page') pageStr?: string,
+    @Query('limit') limitStr?: string,
+    @Query('type') typeFilter?: string,
+    @Query('sort') sort?: string,
+    @Query('search') search?: string,
+  ) {
+    const { orgId } = req.auth!;
+    const page = Math.max(Number(pageStr) || 1, 1);
+    const limit = Math.min(Math.max(Number(limitStr) || 50, 1), 100);
+    const skip = (page - 1) * limit;
+    const hasType = !!typeFilter && typeFilter !== 'All';
+    const hasSearch = !!search;
+    const pattern = hasSearch ? `%${search}%` : '%';
+
+    const countRows = await this.core.$queryRaw<CountRow[]>`
+      SELECT COUNT(*)::int AS c FROM "Activity"
+      WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
+        AND (${!hasType} OR activity_type::text = ${typeFilter ?? ''})
+        AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
+    `;
+    const total = countRows[0]?.c ?? 0;
+
+    const items = await this.core.$queryRaw<ActivityRow[]>`
+      SELECT id, title, description, status::text, "assignedToName", "dueDate",
+             "assetFullPath", activity_type::text as type, "createdAt", "updatedAt"
+      FROM "Activity"
+      WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
+        AND (${!hasType} OR activity_type::text = ${typeFilter ?? ''})
+        AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
+      ORDER BY "createdAt" DESC
+      OFFSET ${skip} LIMIT ${limit}
+    `;
+
+    return {
+      total,
+      data: items.map((a) => ({
+        id: a.id, title: a.title, description: a.description, status: a.status,
+        assignedToName: a.assignedToName, dueDate: a.dueDate?.toISOString() ?? null,
+        assetFullPath: a.assetFullPath, type: a.type, createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(),
+      })),
+      page,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   @Get('org-metadata')

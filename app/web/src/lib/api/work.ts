@@ -126,6 +126,24 @@ export function useActivityCounts() {
   });
 }
 
+export interface ApprovalsResponse {
+  total: number;
+  data: ActivityItem[];
+  page: number;
+  totalPages: number;
+}
+
+export function useApprovalsList(page: number, type?: string, sort?: string, search?: string) {
+  const params = new URLSearchParams({ page: String(page), limit: "50" });
+  if (type && type !== "All") params.set("type", type);
+  if (sort) params.set("sort", sort);
+  if (search) params.set("search", search);
+  return useQuery({
+    queryKey: ["work", "approvals", page, type, sort, search],
+    queryFn: () => apiFetch<ApprovalsResponse>(`/approvals?${params.toString()}`),
+  });
+}
+
 export interface MyTaskItem {
   id: string;
   title: string;

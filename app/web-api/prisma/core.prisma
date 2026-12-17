@@ -172,6 +172,18 @@ model Audit {
   @@map("Audit")
 }
 
+model AreaMap {
+  id              String   @id
+  orgId           String   @map("org_id")
+  name            String
+  status          String   @default("ACTIVE")
+  pinCount        Int      @default(0) @map("pin_count")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @default(now()) @map("updated_at")
+
+  @@map("area_maps")
+}
+
 model Bda {
   id              String    @id
   orgId           String    @map("org_id")

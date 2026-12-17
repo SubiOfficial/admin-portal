@@ -12,11 +12,28 @@ export interface HomeKpis {
   inspections: number;
   bda: number;
   audits: number;
+  guides: number;
   areaMaps: number;
+}
+
+export interface ScheduleStats {
+  total: number;
+  onTimePct: number;
+  pastDueOpen: number;
+}
+
+export interface ActivityOverview {
+  scheduled: number;
+  completedOnTime: number;
+  finishedAhead: number;
+  delayedCompletion: number;
+  pendingAction: number;
 }
 
 export interface DashboardHome {
   kpis: HomeKpis;
+  schedule: ScheduleStats;
+  activityOverview: ActivityOverview;
 }
 
 export interface Activity {

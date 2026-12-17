@@ -1,120 +1,15 @@
-import {
-  Button,
-  Divider,
-  Dropdown,
-  Option,
-  Label,
-  Text,
-  makeStyles,
-  tokens,
-} from "@fluentui/react-components";
-import { Shield24Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { Logo } from "@/components/Logo";
+import { Dropdown, Option, Label, tokens } from "@fluentui/react-components";
 import { API_PREFIX, getAuthMode, writeDevRole } from "@/lib/api/client";
 import { PORTAL_ROLES, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 
-const MS_LOGO =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21'%3E%3Crect width='10' height='10' fill='%23f25022'/%3E%3Crect x='11' width='10' height='10' fill='%237fba00'/%3E%3Crect y='11' width='10' height='10' fill='%2300a4ef'/%3E%3Crect x='11' y='11' width='10' height='10' fill='%23ffb900'/%3E%3C/svg%3E";
-
-const useStyles = makeStyles({
-  page: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: "100dvh",
-    background: "linear-gradient(135deg, #F0F4F8 0%, #E8ECF4 30%, #F5F3FF 60%, #EEF2FF 100%)",
-    position: "relative",
-    overflow: "hidden",
-  },
-  backdrop: {
-    position: "absolute",
-    top: "-20%",
-    right: "-10%",
-    width: "600px",
-    height: "600px",
-    borderRadius: "50%",
-    background: "radial-gradient(circle, rgba(79,70,229,0.06) 0%, transparent 70%)",
-    pointerEvents: "none",
-  },
-  backdrop2: {
-    position: "absolute",
-    bottom: "-15%",
-    left: "-5%",
-    width: "500px",
-    height: "500px",
-    borderRadius: "50%",
-    background: "radial-gradient(circle, rgba(16,185,129,0.05) 0%, transparent 70%)",
-    pointerEvents: "none",
-  },
-  card: {
-    width: "100%",
-    maxWidth: "440px",
-    backgroundColor: "rgba(255,255,255,0.95)",
-    backdropFilter: "blur(20px)",
-    borderRadius: "16px",
-    boxShadow: "0 4px 6px -1px rgba(0,0,0,.04), 0 10px 30px -6px rgba(0,0,0,.08), 0 0 0 1px rgba(0,0,0,.03)",
-    padding: "44px 40px 36px",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "16px",
-    boxSizing: "border-box",
-    position: "relative",
-    zIndex: 1,
-  },
-  logoSection: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "12px",
-    marginBottom: "4px",
-  },
-  title: { textAlign: "center" as const, fontSize: "22px", fontWeight: 700, letterSpacing: "-0.02em", color: "#111827" },
-  subtitle: { textAlign: "center" as const, color: "#6B7280", fontSize: "14px", lineHeight: 1.5 },
-  msButton: {
-    width: "100%",
-    height: "48px",
-    borderRadius: "10px",
-    fontSize: "15px",
-    fontWeight: 600,
-    boxShadow: "0 1px 3px rgba(0,0,0,.08)",
-  },
-  msIcon: { width: "20px", height: "20px" },
-  security: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    color: "#9CA3AF",
-    fontSize: "12px",
-  },
-  dividerFull: { width: "100%" },
-  devSection: {
-    width: "100%",
-    padding: "16px 18px",
-    backgroundColor: "#F9FAFB",
-    border: "1px solid #F3F4F6",
-    borderRadius: "10px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-    boxSizing: "border-box",
-  },
-  devRow: {
-    display: "flex",
-    alignItems: "end",
-    gap: tokens.spacingHorizontalS,
-  },
-  devField: { flex: 1 },
-  footer: { color: "#9CA3AF", textAlign: "center" as const, fontSize: "12px" },
-});
-
 export function LoginPage() {
-  const s = useStyles();
   const isDev = getAuthMode() === "dev";
   const [devRole, setDevRole] = useState<Role>("ORG_ADMIN");
+  const [signing, setSigning] = useState(false);
 
   const handleMicrosoftLogin = () => {
+    setSigning(true);
     const returnTo = encodeURIComponent("/dashboard");
     window.location.assign(`${API_PREFIX}/web-auth/login?returnTo=${returnTo}`);
   };
@@ -125,67 +20,225 @@ export function LoginPage() {
   };
 
   return (
-    <div className={s.page}>
-      <div className={s.backdrop} />
-      <div className={s.backdrop2} />
-      <div className={s.card}>
-        <div className={s.logoSection}>
-          <Logo size={44} />
-          <Text className={s.title}>Sign in to AiQMate</Text>
-          <Text className={s.subtitle}>
-            Manage your organisation's procedures, routines, and operations
-          </Text>
-        </div>
+    <div style={styles.page}>
+      <main style={styles.screen}>
+        {/* Hero: logo + tagline */}
+        <section style={styles.hero}>
+          <img
+            src="/splash-lockup.png"
+            alt="AiQMate - Intelligent Quality Management"
+            style={styles.logo}
+            draggable={false}
+          />
+        </section>
 
-        <div className={s.dividerFull}><Divider /></div>
-
-        {isDev ? (
-          <div className={s.devSection}>
-            <Text size={200} weight="semibold">Development sign-in</Text>
-            <div className={s.devRow}>
-              <div className={s.devField}>
-                <Label htmlFor="dev-role" size="small">Role</Label>
-                <Dropdown
-                  id="dev-role"
-                  value={ROLE_LABEL[devRole]}
-                  selectedOptions={[devRole]}
-                  onOptionSelect={(_, data) => {
-                    if (data.optionValue) setDevRole(data.optionValue as Role);
-                  }}
+        {/* Actions: bottom block */}
+        <section style={styles.actions}>
+          {isDev ? (
+            <div style={styles.devSection}>
+              <div style={styles.devRow}>
+                <div style={{ flex: 1 }}>
+                  <Label htmlFor="dev-role" size="small" style={{ color: "#B4BCC4" }}>Role</Label>
+                  <Dropdown
+                    id="dev-role"
+                    value={ROLE_LABEL[devRole]}
+                    selectedOptions={[devRole]}
+                    onOptionSelect={(_, data) => {
+                      if (data.optionValue) setDevRole(data.optionValue as Role);
+                    }}
+                  >
+                    {PORTAL_ROLES.map((r) => (
+                      <Option key={r} value={r}>{ROLE_LABEL[r]}</Option>
+                    ))}
+                  </Dropdown>
+                </div>
+                <button
+                  type="button"
+                  style={styles.msButton}
+                  onClick={handleDevLogin}
                 >
-                  {PORTAL_ROLES.map((r) => (
-                    <Option key={r} value={r}>{ROLE_LABEL[r]}</Option>
-                  ))}
-                </Dropdown>
+                  Sign in as Dev
+                </button>
               </div>
-              <Button appearance="primary" onClick={handleDevLogin}>
-                Sign in
-              </Button>
             </div>
-          </div>
-        ) : (
-          <>
-            <Button
-              appearance="primary"
-              size="large"
-              className={s.msButton}
-              icon={<img src={MS_LOGO} alt="" className={s.msIcon} />}
-              onClick={handleMicrosoftLogin}
-            >
-              Continue with Microsoft
-            </Button>
+          ) : (
+            <>
+              <button
+                type="button"
+                style={styles.msButton}
+                onClick={handleMicrosoftLogin}
+                disabled={signing}
+                onMouseEnter={(e) => { if (!signing) (e.currentTarget.style.backgroundColor = "#F1F3F5"); }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "#FFFFFF"; }}
+                onMouseDown={(e) => { e.currentTarget.style.transform = "scale(0.99)"; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = "scale(1)"; }}
+              >
+                <svg viewBox="0 0 21 21" aria-hidden="true" style={{ width: 18, height: 18, flexShrink: 0 }}>
+                  <rect x="0" y="0" width="10" height="10" fill="#F25022" />
+                  <rect x="11" y="0" width="10" height="10" fill="#7FBA00" />
+                  <rect x="0" y="11" width="10" height="10" fill="#00A4EF" />
+                  <rect x="11" y="11" width="10" height="10" fill="#FFB900" />
+                </svg>
+                {signing ? "Signing in…" : "Sign in with Microsoft"}
+              </button>
 
-            <Text size={200} className={s.security}>
-              <Shield24Regular style={{ width: 14, height: 14 }} />
-              Protected by Microsoft Entra ID
-            </Text>
-          </>
-        )}
+              <p style={styles.helper}>Use your organization's Microsoft account</p>
 
-        <Text className={s.footer}>
-          For managers, supervisors, and administrators
-        </Text>
-      </div>
+              <div style={styles.infoCard}>
+                <div style={styles.iconBox}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
+                  </svg>
+                </div>
+                <div>
+                  <p style={styles.infoTitle}>First time here?</p>
+                  <p style={styles.infoBody}>
+                    Sign in with the work account your administrator invited. The invitation is in your email.
+                  </p>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        @media (max-width: 440px) {
+          .login-screen {
+            max-width: none !important;
+            height: 100vh !important;
+            min-height: 0 !important;
+            border-radius: 0 !important;
+            border: none !important;
+          }
+          .login-page { padding: 0 !important; }
+        }
+      `}</style>
     </div>
   );
 }
+
+const styles: Record<string, React.CSSProperties> = {
+  page: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    height: "100vh",
+    padding: 24,
+    background: "radial-gradient(ellipse at center, #031C1C 0%, #000B0B 70%)",
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    WebkitFontSmoothing: "antialiased",
+    boxSizing: "border-box",
+  },
+  screen: {
+    width: "100%",
+    maxWidth: 440,
+    height: "min(680px, calc(100vh - 48px))",
+    minHeight: 560,
+    background: "#001515",
+    border: "1px solid #12302F",
+    borderRadius: 32,
+    boxShadow: "0 30px 80px rgba(0,0,0,0.55), 0 0 0 6px rgba(255,255,255,0.02)",
+    display: "flex",
+    flexDirection: "column",
+    padding: "0 24px 28px",
+    overflow: "hidden",
+    boxSizing: "border-box",
+  },
+  hero: {
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 40,
+  },
+  logo: {
+    width: 420,
+    height: "auto",
+    userSelect: "none",
+  },
+  tagline: {
+    marginTop: 20,
+    marginBottom: 0,
+    fontSize: 14,
+    fontWeight: 400,
+    color: "#B4BCC4",
+    letterSpacing: "0.1px",
+    textAlign: "center",
+  },
+  actions: {
+    display: "flex",
+    flexDirection: "column",
+  },
+  msButton: {
+    width: "100%",
+    height: 52,
+    backgroundColor: "#FFFFFF",
+    color: "#111827",
+    border: "none",
+    borderRadius: 12,
+    fontSize: 16,
+    fontWeight: 600,
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    transition: "background 0.15s ease, transform 0.1s ease",
+  },
+  helper: {
+    marginTop: 14,
+    marginBottom: 0,
+    fontSize: 13.5,
+    fontWeight: 400,
+    color: "#8B939E",
+    textAlign: "center",
+  },
+  infoCard: {
+    marginTop: 20,
+    marginBottom: 6,
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 12,
+    backgroundColor: "#151C22",
+    border: "1px solid #2A323A",
+    borderRadius: 12,
+    padding: "14px 14px",
+  },
+  iconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: "#1E252C",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    marginTop: 2,
+  },
+  infoTitle: {
+    margin: "0 0 4px 0",
+    fontSize: 15,
+    fontWeight: 700,
+    color: "#FFFFFF",
+  },
+  infoBody: {
+    margin: 0,
+    fontSize: 13.5,
+    fontWeight: 400,
+    color: "#9AA2AD",
+    lineHeight: 1.4,
+  },
+  devSection: {
+    padding: "16px 0",
+  },
+  devRow: {
+    display: "flex",
+    alignItems: "flex-end",
+    gap: 8,
+  },
+};

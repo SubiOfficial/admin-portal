@@ -1,0 +1,36 @@
+export const billingApiConfig = {
+  provider: "mock" as "mock" | "stripe" | "custom",
+  baseUrl: "",
+  endpoints: {
+    summary:          { method: "GET"  as const, path: "/billing/summary" },
+    plans:            { method: "GET"  as const, path: "/billing/plans" },
+    previewChange:    { method: "POST" as const, path: "/billing/subscription/preview" },
+    changePlan:       { method: "PUT"  as const, path: "/billing/subscription" },
+    cancel:           { method: "POST" as const, path: "/billing/subscription/cancel" },
+    reactivate:       { method: "POST" as const, path: "/billing/subscription/reactivate" },
+    validateCoupon:   { method: "POST" as const, path: "/billing/coupon/validate" },
+    usage:            { method: "GET"  as const, path: "/billing/usage" },
+    usageAlerts:      { method: "GET"  as const, path: "/billing/usage/alerts" },
+    updateUsageAlerts:{ method: "PUT"  as const, path: "/billing/usage/alerts" },
+    invoices:         { method: "GET"  as const, path: "/billing/invoices" },
+    invoiceById:      { method: "GET"  as const, path: "/billing/invoices/:id" },
+    payInvoice:       { method: "POST" as const, path: "/billing/invoices/:id/pay" },
+    paymentMethods:   { method: "GET"  as const, path: "/billing/payment-methods" },
+    setupIntent:      { method: "POST" as const, path: "/billing/payment-methods/setup-intent" },
+    setDefaultPM:     { method: "POST" as const, path: "/billing/payment-methods/:id/default" },
+    removePM:         { method: "DELETE" as const, path: "/billing/payment-methods/:id" },
+    billingDetails:   { method: "GET"  as const, path: "/billing/details" },
+    updateDetails:    { method: "PUT"  as const, path: "/billing/details" },
+    events:           { method: "GET"  as const, path: "/billing/events" },
+    portalSession:    { method: "POST" as const, path: "/billing/portal-session" },
+  },
+  pagination: {
+    style: "cursor" as "cursor" | "offset",
+    cursorParam: "cursor",
+    limitParam: "limit",
+  },
+  money: { unit: "minor" as "minor" | "major" },
+  dateFormat: "iso" as "iso" | "epoch_s" | "epoch_ms",
+} as const;
+
+export type BillingApiConfig = typeof billingApiConfig;

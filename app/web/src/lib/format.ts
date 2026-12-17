@@ -1,7 +1,21 @@
 // SPEC-036. Display helpers. No em dash in anything shown (CLAUDE.md 5h).
 
-/** IN_PROGRESS → "In progress", SUBMITTED_FOR_REVIEW → "Submitted for review". */
+const STATUS_LABEL: Record<string, string> = {
+  OPEN: "Not Started",
+  IN_PROGRESS: "In Progress",
+  SUBMITTED_FOR_REVIEW: "In Review",
+  COMPLETE: "Completed",
+  CANCELLED: "Canceled",
+  REDO_REQUIRED: "Redo Requested",
+  DRAFT: "Draft",
+  PENDING: "Not Started",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
+/** Status-aware humanize: returns the spec's status word when the value is a known status. */
 export function humanizeEnum(value: string): string {
+  if (STATUS_LABEL[value]) return STATUS_LABEL[value];
   const s = value.replace(/_/g, " ").toLowerCase().trim();
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

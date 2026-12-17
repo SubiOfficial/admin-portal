@@ -14,6 +14,8 @@ interface SessionJwt {
   sub?: unknown;
   securityStamp?: unknown;
   jti?: unknown;
+  orgId?: unknown;
+  role?: unknown;
 }
 
 const SIGN_IN_AGAIN = 'Your session has ended. Sign in again.';
@@ -111,14 +113,28 @@ export class AuthGuard implements CanActivate {
       }
     }
 
+    const secret = this.settings.jwtSecret;
+    if (!secret) throw new ApiError(401, 'INVALID_TOKEN', 'Sign in to continue.');
+
     let payload: SessionJwt;
     try {
-      payload = this.jwt.verify<SessionJwt>(token, { secret: this.settings.jwtSecret, algorithms: ['HS256'] });
+      payload = this.jwt.verify<SessionJwt>(token, { secret, algorithms: ['HS256'] });
     } catch {
       throw new ApiError(401, 'INVALID_TOKEN', 'Sign in to continue.');
     }
-    const { sub, securityStamp, jti } = payload;
-    if (typeof sub !== 'string' || typeof securityStamp !== 'string' || typeof jti !== 'string') {
+
+    const { sub, orgId: payloadOrgId, role: payloadRole, securityStamp, jti } = payload;
+    if (typeof sub !== 'string') throw new ApiError(401, 'INVALID_TOKEN', 'Sign in to continue.');
+
+    // Web-api-issued tokens carry orgId and role directly (no DB lookup needed).
+    if (typeof payloadOrgId === 'string' && typeof payloadRole === 'string') {
+      const role = toRole(payloadRole);
+      if (!role) throw new ApiError(403, 'FORBIDDEN_ROLE', 'Your account has no role. Contact your administrator.');
+      return { userId: sub, orgId: payloadOrgId, role };
+    }
+
+    // Api-service-issued tokens: validate against the core DB.
+    if (typeof securityStamp !== 'string' || typeof jti !== 'string') {
       throw new ApiError(401, 'INVALID_TOKEN', 'Sign in to continue.');
     }
 

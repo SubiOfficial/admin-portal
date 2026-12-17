@@ -1,23 +1,11 @@
-// SPEC-036 US-002 / FR-WEB-042. Navigation of the modules the user's roles may open, and a top bar
-// with the customer, the signed-in user and Sign out. Inline navigation from 1024px; an overlay
-// drawer with a menu button below that.
+// SPEC-036 US-002 / FR-WEB-042. Sidebar navigation with collapsible section headers.
+// Inline from 1024px; overlay drawer below that.
 
 import {
   Avatar,
   Badge,
-  Button,
   Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
   DialogSurface,
-  DialogTitle,
-  Hamburger,
-  NavDrawer,
-  NavDrawerBody,
-  NavDrawerHeader,
-  NavItem,
-  NavSectionHeader,
   Popover,
   PopoverSurface,
   PopoverTrigger,
@@ -26,7 +14,6 @@ import {
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
-import { SignOut24Regular } from "@fluentui/react-icons";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Fragment, useState, type ReactNode } from "react";
 import { useConfig } from "@/lib/api/config";
@@ -50,13 +37,10 @@ const ICON_COLORS: Record<string, string> = {
   org: "#1F4FC4", subscription: "#2D7A3E",
 };
 
+const SIDEBAR_EXPANDED = 240;
+
 const useStyles = makeStyles({
   root: { display: "flex", minHeight: "100dvh", backgroundColor: "#F5F6F8" },
-  drawer: { height: "100dvh", position: "sticky", top: 0, flexShrink: 0, backgroundColor: "#FFFFFF" },
-  drawerHeader: { paddingTop: "12px", paddingBottom: "8px", paddingLeft: tokens.spacingHorizontalL, display: "flex", alignItems: "center", justifyContent: "center" },
-  navLabel: { display: "flex", alignItems: "center", gap: tokens.spacingHorizontalS, flexGrow: 1, minWidth: 0 },
-  navText: { overflowWrap: "break-word", minWidth: 0, fontSize: "13px" },
-  navItem: { backgroundColor: "transparent !important" },
   main: { flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column" },
   header: {
     position: "sticky",
@@ -93,9 +77,7 @@ const useStyles = makeStyles({
   popoverCard: { display: "flex", flexDirection: "column", gap: "12px", padding: "4px 0", minWidth: "220px" },
   popoverUser: { display: "flex", alignItems: "center", gap: "10px", padding: "4px 8px" },
   popoverName: { fontSize: "14px", fontWeight: 600, color: "#1A1D23" },
-  popoverEmail: { fontSize: "12px", color: "#6B6F78" },
   popoverDivider: { height: "1px", backgroundColor: "#EFEEEA", margin: "0 -12px" },
-  logoutBtn: { width: "100%", justifyContent: "flex-start", color: "#B42335", fontWeight: 500 },
   content: {
     width: "100%",
     maxWidth: "1280px",
@@ -154,33 +136,358 @@ function UserMenu({ session, role }: { session: ReturnType<typeof useSession>; r
               </div>
             </div>
             <div className={s.popoverDivider} />
-            <Button
-              appearance="subtle"
-              icon={<SignOut24Regular />}
-              className={s.logoutBtn}
+            <button
               onClick={() => setShowLogout(true)}
+              style={{
+                width: "100%", height: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                backgroundColor: "#FFFFFF", border: "1.5px solid #E5E7EB", borderRadius: 12,
+                fontSize: 14, fontWeight: 600, color: "#B42335", cursor: "pointer",
+                fontFamily: "inherit", transition: "background-color 150ms, border-color 150ms",
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#FEF2F2"; e.currentTarget.style.borderColor = "#FECACA"; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "#FFFFFF"; e.currentTarget.style.borderColor = "#E5E7EB"; }}
             >
-              Sign out
-            </Button>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B42335" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              Sign Out
+            </button>
           </div>
         </PopoverSurface>
       </Popover>
 
       <Dialog open={showLogout} onOpenChange={(_, d) => !d.open && setShowLogout(false)}>
-        <DialogSurface>
-          <DialogBody>
-            <DialogTitle>Sign out?</DialogTitle>
-            <DialogContent>
-              <Text style={{ color: "#6B6F78" }}>You'll need to sign in again with Microsoft to access the portal.</Text>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setShowLogout(false)}>Cancel</Button>
-              <Button appearance="primary" style={{ backgroundColor: "#B42335" }} onClick={() => void signOut()}>Sign out</Button>
-            </DialogActions>
-          </DialogBody>
+        <DialogSurface style={{ borderRadius: 16, width: 420, maxWidth: "calc(100vw - 32px)", padding: "28px 28px 24px" }}>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: "#F3F4F6", display: "grid", placeItems: "center", marginBottom: 18 }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#111827", marginBottom: 8 }}>Are you sure you want to sign out?</div>
+            <div style={{ color: "#6B7280", fontSize: 14, lineHeight: 1.5, marginBottom: 24 }}>Your drafts stay on this device for when you sign back in.</div>
+            <div style={{ display: "flex", gap: 12 }}>
+              <button
+                onClick={() => setShowLogout(false)}
+                style={{ flex: 1, height: 48, borderRadius: 10, fontSize: 15, fontWeight: 600, color: "#1F4FC4", backgroundColor: "#FFFFFF", border: "1.5px solid #E5E7EB", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}
+              >Cancel</button>
+              <button
+                onClick={() => void signOut()}
+                style={{ flex: 1, height: 48, borderRadius: 10, fontSize: 15, fontWeight: 600, backgroundColor: "#DC2626", color: "#FFFFFF", border: "none", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}
+              >Sign Out</button>
+            </div>
+          </div>
         </DialogSurface>
       </Dialog>
     </div>
+  );
+}
+
+interface SidebarProps {
+  sections: ReturnType<typeof navSections>;
+  selected: string;
+  collapsedSections: Set<string>;
+  onToggleSection: (id: string) => void;
+  onNavigate: (href: string) => void;
+}
+
+const SECTION_ICONS: Record<string, { icon: React.ReactNode; color: string; bg: string }> = {
+  work: {
+    color: "#4F46E5", bg: "#EEF2FF",
+    icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>,
+  },
+  insights: {
+    color: "#6B7280", bg: "#F3F4F6",
+    icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+  },
+  admin: {
+    color: "#0E7C77", bg: "#E9F5F4",
+    icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E7C77" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>,
+  },
+};
+
+function NavItemButton({ item, selected, onNavigate }: {
+  item: ReturnType<typeof navSections>[0]["items"][0]; selected: string; onNavigate: (href: string) => void;
+}) {
+  const Icon = NAV_ICONS[item.icon];
+  const iconColor = ICON_COLORS[item.icon] ?? "#6B6F78";
+  const isActive = item.key === selected;
+  const label = item.label.charAt(0).toUpperCase() + item.label.slice(1);
+
+  return (
+    <button
+      onClick={() => onNavigate(item.href)}
+      aria-current={isActive ? "page" : undefined}
+      style={{
+        display: "flex", alignItems: "center", gap: "10px",
+        width: "100%", padding: "8px 12px",
+        borderRadius: "10px", border: "none", cursor: "pointer",
+        backgroundColor: isActive ? "#EEF2FC" : "transparent",
+        color: isActive ? "#1F4FC4" : "#3A3F4A",
+        fontFamily: "'IBM Plex Sans', -apple-system, sans-serif",
+        fontSize: "13px", fontWeight: isActive ? 600 : 400,
+        transition: "background-color 120ms, color 120ms",
+        whiteSpace: "nowrap", overflow: "hidden",
+        position: "relative",
+      }}
+      onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = "#F5F6F8"; }}
+      onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = "transparent"; }}
+    >
+      {isActive && (
+        <div style={{
+          position: "absolute", left: 0, top: "50%", transform: "translateY(-50%)",
+          width: 3, height: 20, borderRadius: 2, backgroundColor: "#1F4FC4",
+        }} />
+      )}
+      <Icon style={{ color: isActive ? "#1F4FC4" : iconColor, flexShrink: 0, width: 20, height: 20 }} />
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", flex: 1, textAlign: "left" }}>
+        {label}
+      </span>
+      {!item.built && (
+        <Badge size="small" appearance="tint" color="informative" style={{ flexShrink: 0 }}>
+          Soon
+        </Badge>
+      )}
+    </button>
+  );
+}
+
+function Sidebar({ sections, selected, collapsedSections, onToggleSection, onNavigate }: SidebarProps) {
+  return (
+    <nav
+      aria-label="Portal"
+      style={{
+        width: SIDEBAR_EXPANDED, minWidth: SIDEBAR_EXPANDED, height: "100dvh", position: "sticky", top: 0,
+        display: "flex", flexDirection: "column",
+        backgroundColor: "#FFFFFF", borderRight: "1px solid #E8EBF0",
+        overflow: "hidden", flexShrink: 0,
+      }}
+    >
+      {/* Logo */}
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "center",
+        borderBottom: "1px solid #F0F0ED", flexShrink: 0,
+        padding: "8px 12px", marginTop: "8px",
+      }}>
+        <a href="https://aiqmate.com/" target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", cursor: "pointer" }}>
+          <Logo size={120} withWord={false} />
+        </a>
+      </div>
+
+      {/* Nav */}
+      <div style={{
+        flex: 1, overflowY: "auto", overflowX: "hidden",
+        padding: "12px 12px",
+        display: "flex", flexDirection: "column", gap: "4px",
+        scrollbarWidth: "thin", scrollbarColor: "#D1D5DB transparent",
+      }}>
+        {sections.map((section) => {
+          const isCollapsed = section.title ? collapsedSections.has(section.id) : false;
+          const hasActiveItem = section.items.some((i) => i.key === selected);
+          const si = SECTION_ICONS[section.id];
+
+          return (
+            <Fragment key={section.id}>
+              {/* Section with no title = top-level items like Dashboard */}
+              {!section.title && section.items.map((item) => {
+                const Icon = NAV_ICONS[item.icon];
+                const iconColor = ICON_COLORS[item.icon] ?? "#6B6F78";
+                const isActive = item.key === selected;
+                const label = item.label.charAt(0).toUpperCase() + item.label.slice(1);
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => onNavigate(item.href)}
+                    aria-current={isActive ? "page" : undefined}
+                    style={{
+                      display: "flex", alignItems: "center", gap: "12px",
+                      width: "100%", padding: "10px 12px",
+                      borderRadius: "12px", border: "none", cursor: "pointer",
+                      backgroundColor: isActive ? "#EEF2FC" : "transparent",
+                      color: isActive ? "#1F4FC4" : "#1A1D23",
+                      fontFamily: "'IBM Plex Sans', -apple-system, sans-serif",
+                      fontSize: "14px", fontWeight: 600,
+                      transition: "background-color 120ms",
+                    }}
+                    onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = "#F5F6F8"; }}
+                    onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = "transparent"; }}
+                  >
+                    <div style={{
+                      width: 38, height: 38, borderRadius: 10, flexShrink: 0,
+                      backgroundColor: isActive ? "#DDE5FC" : "#F3F4F6",
+                      display: "grid", placeItems: "center",
+                    }}>
+                      <Icon style={{ color: isActive ? "#1F4FC4" : iconColor, width: 20, height: 20 }} />
+                    </div>
+                    <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
+                  </button>
+                );
+              })}
+
+              {/* Sections with title = collapsible groups */}
+              {section.title && (
+                <>
+                  {/* Section header row */}
+                  <button
+                    onClick={() => onToggleSection(section.id)}
+                    aria-expanded={!isCollapsed}
+                    style={{
+                      display: "flex", alignItems: "center", gap: "12px", width: "100%",
+                      padding: "10px 12px", border: "none", cursor: "pointer",
+                      backgroundColor: "transparent", borderRadius: "12px",
+                      fontFamily: "'IBM Plex Sans', -apple-system, sans-serif",
+                      transition: "background-color 120ms",
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#F9FAFB"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "transparent"; }}
+                  >
+                    {/* Icon square */}
+                    <div style={{
+                      width: 38, height: 38, borderRadius: 10, flexShrink: 0,
+                      backgroundColor: si?.bg ?? "#F3F4F6",
+                      display: "grid", placeItems: "center",
+                    }}>
+                      {si?.icon ?? null}
+                    </div>
+
+                    {/* Title */}
+                    <span style={{
+                      fontSize: "14px", fontWeight: 600, color: "#1A1D23",
+                      flex: 1, textAlign: "left", whiteSpace: "nowrap",
+                    }}>
+                      {section.title}
+                    </span>
+
+                    {/* Count badge */}
+                    <span style={{
+                      fontSize: "11px", fontWeight: 700,
+                      color: si ? si.color : "#6B6F78",
+                      backgroundColor: si ? si.bg : "#F3F4F6",
+                      borderRadius: "99px", minWidth: 24, height: 22, lineHeight: "22px",
+                      textAlign: "center", padding: "0 7px", display: "inline-block",
+                    }}>
+                      {section.items.length}
+                    </span>
+
+                    {/* Active dot when collapsed */}
+                    {isCollapsed && hasActiveItem && (
+                      <div style={{
+                        width: 7, height: 7, borderRadius: "50%", backgroundColor: "#1F4FC4", flexShrink: 0,
+                      }} />
+                    )}
+
+                    {/* Chevron */}
+                    <svg
+                      width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C4C7CC"
+                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                      style={{
+                        flexShrink: 0, transition: "transform 200ms ease",
+                        transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)",
+                      }}
+                    >
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+
+                  {/* Collapsible child items */}
+                  <div style={{
+                    overflow: "hidden",
+                    maxHeight: isCollapsed ? 0 : `${section.items.length * 42}px`,
+                    opacity: isCollapsed ? 0 : 1,
+                    transition: "max-height 250ms cubic-bezier(0.4,0,0.2,1), opacity 200ms ease",
+                    paddingLeft: "12px",
+                  }}>
+                    {section.items.map((item) => (
+                      <NavItemButton key={item.key} item={item} selected={selected} onNavigate={onNavigate} />
+                    ))}
+                  </div>
+                </>
+              )}
+            </Fragment>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+function MobileDrawer({ sections, selected, open, onClose, onNavigate }: {
+  sections: ReturnType<typeof navSections>; selected: string; open: boolean;
+  onClose: () => void; onNavigate: (href: string) => void;
+}) {
+  if (!open) return null;
+  return (
+    <>
+      <div
+        onClick={onClose}
+        style={{
+          position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,.3)", zIndex: 40,
+          animation: "fadeIn 200ms ease-out",
+        }}
+      />
+      <nav
+        aria-label="Portal"
+        style={{
+          position: "fixed", top: 0, left: 0, bottom: 0, width: 280, zIndex: 50,
+          backgroundColor: "#FFFFFF", boxShadow: "4px 0 24px rgba(0,0,0,.08)",
+          display: "flex", flexDirection: "column", overflow: "hidden",
+          animation: "slideIn 200ms ease-out",
+        }}
+      >
+        <style>{`
+          @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+          @keyframes slideIn { from { transform: translateX(-100%) } to { transform: translateX(0) } }
+        `}</style>
+        <div style={{
+          height: 60, display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "0 16px", borderBottom: "1px solid #F0F0ED",
+        }}>
+          <Logo size={100} withWord={false} />
+          <button
+            onClick={onClose}
+            style={{
+              width: 32, height: 32, borderRadius: 8, border: "none", backgroundColor: "transparent",
+              cursor: "pointer", display: "grid", placeItems: "center", color: "#6B6F78",
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "8px 10px" }}>
+          {sections.map((section) => (
+            <Fragment key={section.id}>
+              {section.title && (
+                <div style={{
+                  fontSize: "10px", fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase",
+                  letterSpacing: "0.06em", padding: "14px 10px 4px",
+                }}>
+                  {section.title}
+                </div>
+              )}
+              {section.items.map((item) => {
+                const Icon = NAV_ICONS[item.icon];
+                const iconColor = ICON_COLORS[item.icon] ?? "#6B6F78";
+                const isActive = item.key === selected;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => { onClose(); onNavigate(item.href); }}
+                    style={{
+                      display: "flex", alignItems: "center", gap: "10px", width: "100%",
+                      padding: "10px 10px", borderRadius: "10px", border: "none", cursor: "pointer",
+                      backgroundColor: isActive ? "#EEF2FC" : "transparent",
+                      color: isActive ? "#1F4FC4" : "#3A3F4A",
+                      fontFamily: "'IBM Plex Sans', -apple-system, sans-serif",
+                      fontSize: "14px", fontWeight: isActive ? 600 : 400,
+                    }}
+                  >
+                    <Icon style={{ color: isActive ? "#1F4FC4" : iconColor, width: 20, height: 20 }} />
+                    <span>{item.label.charAt(0).toUpperCase() + item.label.slice(1)}</span>
+                    {!item.built && <Badge size="small" appearance="tint" color="informative">Soon</Badge>}
+                  </button>
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+      </nav>
+    </>
   );
 }
 
@@ -191,7 +498,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const wide = useMediaQuery("(min-width: 1024px)");
-  const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
   const metadata = useOrgMetadata(session.user.id, session.roles);
   const sections = navSections(session.roles, config.showUnbuilt, metadata.data);
@@ -200,64 +508,51 @@ export function AppShell({ children }: { children: ReactNode }) {
   const role = primaryRole(session.roles);
   const customer = (metadata.data as Record<string, unknown> | undefined)?.orgName as string || config.branding.customerName || "AiQMate";
 
+  const handleNavigate = (href: string) => {
+    void navigate({ to: href });
+  };
+
+  const handleToggleSection = (id: string) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
   return (
     <div className={s.root}>
-      <NavDrawer
-        className={s.drawer}
-        type={wide ? "inline" : "overlay"}
-        open={wide || open}
-        surfaceMotion={wide ? null : undefined}
-        onOpenChange={(_, data) => setOpen(data.open)}
-        selectedValue={selected}
-        aria-label="Portal"
-      >
-        <NavDrawerHeader className={s.drawerHeader}>
-          <a href="https://aiqmate.com/" target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", cursor: "pointer" }}>
-            <Logo size={140} withWord={false} />
-          </a>
-        </NavDrawerHeader>
-        <NavDrawerBody>
-          {sections.map((section) => (
-            <Fragment key={section.id}>
-              {section.title && <NavSectionHeader>{section.title}</NavSectionHeader>}
-              {section.items.map((item) => {
-                const Icon = NAV_ICONS[item.icon];
-                const iconColor = ICON_COLORS[item.icon] ?? "#6B6F78";
-                return (
-                  <NavItem
-                    className={s.navItem}
-                    key={item.key}
-                    value={item.key}
-                    href={item.href}
-                    icon={<Icon style={{ color: iconColor }} />}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setOpen(false);
-                      void navigate({ to: item.href });
-                    }}
-                  >
-                    <span className={s.navLabel}>
-                      <span className={s.navText}>{item.label.charAt(0).toUpperCase() + item.label.slice(1)}</span>
-                      {!item.built && (
-                        <Badge size="small" appearance="tint" color="informative">
-                          Soon
-                        </Badge>
-                      )}
-                    </span>
-                  </NavItem>
-                );
-              })}
-            </Fragment>
-          ))}
-        </NavDrawerBody>
-      </NavDrawer>
+      {wide ? (
+        <Sidebar
+          sections={sections}
+          selected={selected}
+          collapsedSections={collapsedSections}
+          onToggleSection={handleToggleSection}
+          onNavigate={handleNavigate}
+        />
+      ) : (
+        <MobileDrawer
+          sections={sections}
+          selected={selected}
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          onNavigate={handleNavigate}
+        />
+      )}
 
       <div className={s.main}>
         <header className={s.header}>
           {!wide && (
-            <Tooltip content="Menu" relationship="label">
-              <Hamburger onClick={() => setOpen(true)} />
-            </Tooltip>
+            <button
+              onClick={() => setMobileOpen(true)}
+              aria-label="Menu"
+              style={{
+                width: 36, height: 36, borderRadius: 8, border: "1px solid #E8EBF0",
+                backgroundColor: "#fff", cursor: "pointer", display: "grid", placeItems: "center", color: "#3A3F4A",
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
           )}
           <Text weight="semibold" size={400} className={s.customer}>
             {customer}

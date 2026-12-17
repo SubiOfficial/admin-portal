@@ -17,19 +17,19 @@ const T = {
 } as const;
 
 const STATUS_PILL: Record<string, { bg: string; color: string; label: string }> = {
-  OPEN: { bg: T.greyTint, color: T.textSec, label: "Open" },
-  IN_PROGRESS: { bg: T.blueTint, color: T.blue, label: "In progress" },
-  SUBMITTED_FOR_REVIEW: { bg: T.amberTint, color: T.amber, label: "Submitted for review" },
-  COMPLETE: { bg: T.greenTint, color: T.green, label: "Complete" },
-  CANCELLED: { bg: T.greyTint, color: T.muted, label: "Cancelled" },
-  REDO_REQUIRED: { bg: T.redTint, color: T.red, label: "Redo required" },
+  OPEN: { bg: T.greyTint, color: T.textSec, label: "Not Started" },
+  IN_PROGRESS: { bg: T.blueTint, color: T.blue, label: "In Progress" },
+  SUBMITTED_FOR_REVIEW: { bg: T.amberTint, color: T.amber, label: "In Review" },
+  COMPLETE: { bg: T.greenTint, color: T.green, label: "Completed" },
+  CANCELLED: { bg: T.greyTint, color: T.muted, label: "Canceled" },
+  REDO_REQUIRED: { bg: T.redTint, color: T.red, label: "Redo Requested" },
 };
 
-const TAB_ORDER = ["ALL", "ASSIGNED", "IN_REVIEW", "COMPLETE", "DRAFT"] as const;
+const TAB_ORDER = ["ALL", "ASSIGNED", "NEEDS_REVIEW", "COMPLETE", "DRAFT", "CANCELED"] as const;
 const TAB_STATUSES: Record<string, string[]> = {
   ALL: [], ASSIGNED: ["OPEN", "IN_PROGRESS", "REDO_REQUIRED"],
-  IN_REVIEW: ["SUBMITTED_FOR_REVIEW"], COMPLETE: ["COMPLETE"],
-  DRAFT: ["DRAFT"],
+  NEEDS_REVIEW: ["SUBMITTED_FOR_REVIEW"], COMPLETE: ["COMPLETE"],
+  DRAFT: ["DRAFT"], CANCELED: ["CANCELLED"],
 };
 
 interface TaskItem {
@@ -157,7 +157,7 @@ function dueInfo(due: string | null, status: string): { date: string; note: stri
   if (status === "COMPLETE") return { date: dateStr, note: "Done", noteColor: T.green };
   if (status === "SUBMITTED_FOR_REVIEW") return { date: dateStr, note: "Awaiting review", noteColor: T.amber };
   const diff = Math.floor((d.getTime() - Date.now()) / 86400000);
-  if (diff < 0) return { date: dateStr, note: `${Math.abs(diff)} days overdue`, noteColor: T.red };
+  if (diff < 0) return { date: dateStr, note: "Late", noteColor: T.red };
   if (diff === 0) return { date: dateStr, note: "Today", noteColor: T.muted };
   if (diff === 1) return { date: dateStr, note: "Tomorrow", noteColor: T.muted };
   if (diff <= 7) return { date: dateStr, note: `In ${diff} days`, noteColor: T.muted };
@@ -202,7 +202,7 @@ function AssetFilterPicker({ assetSearch, setAssetSearch, assetFilter, onSelect,
 
   const countAssets = (id: string): number => {
     let c = 0;
-    for (const k of childMap.get(id) ?? []) { if (k.type === "ASSET" || k.type === "SUBASSET") c++; c += countAssets(k.id); }
+    for (const k of childMap.get(id) ?? []) { if (k.type === "ASSET") c++; c += countAssets(k.id); }
     return c;
   };
 
@@ -290,20 +290,21 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
   const [assetSearch, setAssetSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showCreate, setShowCreate] = useState(false);
-  const [sortField, setSortField] = useState<"title" | "dueDate" | "createdAt">("createdAt");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [sortField, setSortField] = useState<"title" | "dueDate" | "createdAt">("dueDate");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   const { data: serverCounts } = useActivityCounts();
 
   const counts = useMemo(() => {
     if (serverCounts) {
-      const total = serverCounts.assigned + serverCounts.inReview + serverCounts.completed + serverCounts.drafts;
+      const total = serverCounts.assigned + serverCounts.inReview + serverCounts.completed + serverCounts.drafts + (serverCounts.canceled ?? 0);
       return {
         ALL: total,
         ASSIGNED: serverCounts.assigned,
-        IN_REVIEW: serverCounts.inReview,
+        NEEDS_REVIEW: serverCounts.inReview,
         COMPLETE: serverCounts.completed,
         DRAFT: serverCounts.drafts,
+        CANCELED: serverCounts.canceled ?? 0,
       };
     }
     const byStatus: Record<string, number> = {};
@@ -387,7 +388,7 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
         </div>
         <div className={s.headerRight}>
           <Button appearance="primary" size="medium" icon={<Add24Regular />} style={{ height: 40, backgroundColor: T.blue, fontWeight: 600 }} onClick={() => setShowCreate(true)}>
-            Create New Activity
+            Create Activity
           </Button>
         </div>
       </div>
@@ -396,7 +397,7 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
       <div className={s.summaryGrid}>
         {[
           { label: "Assigned", val: assignedCount, sub: `${dueThisWeek} due this week`, iconBg: T.blueTint, iconColor: T.blue, icon: <><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="M10 3a7 7 0 0 1 0 14" fill="currentColor" /></> },
-          { label: "In Review", val: inReviewCount, sub: inReviewCount > 0 ? "awaiting your decision" : "", iconBg: T.amberTint, iconColor: T.amber, icon: <><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.6" fill="none" /><polyline points="10 6 10 10 13 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" /></> },
+          { label: "Needs Review", val: inReviewCount, sub: inReviewCount > 0 ? `${inReviewCount} awaiting approval` : "none pending", iconBg: T.amberTint, iconColor: T.amber, icon: <><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.6" fill="none" /><polyline points="10 6 10 10 13 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" /></> },
           { label: "Overdue", val: overdueCount, sub: oldestOverdue > 0 ? `oldest ${oldestOverdue} days` : "", iconBg: T.redTint, iconColor: T.red, icon: <><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" fill="none" /></> },
           { label: "Completed", val: completeCount, sub: nonCancelledItems.length > 0 ? `of ${nonCancelledItems.length} · ${Math.round((completeCount / nonCancelledItems.length) * 100)}%` : "", iconBg: T.greenTint, iconColor: T.green, icon: <><circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="M7 10l2 2 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" /></> },
         ].map(({ label, val, sub, iconBg, iconColor, icon }) => (
@@ -421,7 +422,7 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
         <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "12px 20px", overflowX: "auto" }}>
           <div style={{ position: "relative", minWidth: "200px", flex: "0 0 220px" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="1.8" strokeLinecap="round" style={{ position: "absolute", left: "12px", top: "11px", pointerEvents: "none" }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search activities..." style={{ width: "100%", height: "38px", border: `1px solid ${T.inputBorder}`, borderRadius: "99px", padding: "0 14px 0 36px", fontSize: "13px", color: T.text, fontFamily: T.font, boxSizing: "border-box", backgroundColor: "#fff", transition: "border-color 150ms, box-shadow 150ms", outline: "none" }}
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by title, asset or description" style={{ width: "100%", height: "38px", border: `1px solid ${T.inputBorder}`, borderRadius: "99px", padding: "0 14px 0 36px", fontSize: "13px", color: T.text, fontFamily: T.font, boxSizing: "border-box", backgroundColor: "#fff", transition: "border-color 150ms, box-shadow 150ms", outline: "none" }}
               onFocus={(e) => { e.currentTarget.style.borderColor = T.blue; e.currentTarget.style.boxShadow = `0 0 0 2px ${T.blue}20`; }}
               onBlur={(e) => { e.currentTarget.style.borderColor = T.inputBorder; e.currentTarget.style.boxShadow = "none"; }}
             />
@@ -439,9 +440,10 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
           {[
             { key: "", label: "All", count: counts.ALL ?? 0, color: T.blue, bg: T.blueTint, iconPaths: ["M4 6h16", "M4 12h16", "M4 18h16"] },
             { key: "ASSIGNED", label: "Assigned", count: counts.ASSIGNED ?? 0, color: "#1F4FC4", bg: "#EEF2FC", iconPaths: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 2a10 10 0 0 1 0 20"] },
-            { key: "IN_REVIEW", label: "In Review", count: counts.IN_REVIEW ?? 0, color: "#8A4B08", bg: "#FDF3E4", iconPaths: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 6v6l4 2"] },
+            { key: "NEEDS_REVIEW", label: "Needs review", count: counts.NEEDS_REVIEW ?? 0, color: "#8A4B08", bg: "#FDF3E4", iconPaths: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 6v6l4 2"] },
             { key: "COMPLETE", label: "Completed", count: counts.COMPLETE ?? 0, color: "#2D7A3E", bg: "#EAF5EC", iconPaths: ["M22 11.08V12a10 10 0 1 1-5.93-9.14", "M22 4L12 14.01l-3-3"] },
             { key: "DRAFT", label: "Drafts", count: counts.DRAFT ?? 0, color: "#6B6F78", bg: "#F4F3F0", iconPaths: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6"] },
+            { key: "CANCELED", label: "Canceled", count: counts.CANCELED ?? 0, color: "#6B6F78", bg: "#F4F3F0", iconPaths: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M18 6L6 18M6 6l12 12"] },
           ].map((c) => {
             const sel = tab === (c.key || "ALL");
             return (
@@ -481,7 +483,7 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
                   { key: "OPEN", label: "Not Started", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z" },
                   { key: "IN_PROGRESS", label: "In Progress", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2" },
                   { key: "REDO_REQUIRED", label: "Redo Requested", icon: "M1 4v6h6M23 20v-6h-6M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" },
-                  { key: "SUBMITTED_FOR_REVIEW", label: "Submitted", icon: "M22 11.08V12a10 10 0 1 1-5.93-9.14" },
+                  { key: "SUBMITTED_FOR_REVIEW", label: "In Review", icon: "M22 11.08V12a10 10 0 1 1-5.93-9.14" },
                 ].map((opt) => {
                   const sel = statusFilter === opt.key;
                   return (
@@ -553,11 +555,10 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
               <div style={{ fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: T.muted, marginBottom: "8px", fontFamily: T.font }}>Sort by</div>
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                 {[
+                  { key: "dueDate-asc", label: "Scheduled soonest" },
+                  { key: "dueDate-desc", label: "Scheduled latest" },
                   { key: "createdAt-desc", label: "Newest" },
                   { key: "createdAt-asc", label: "Oldest" },
-                  { key: "dueDate-asc", label: "Due soonest" },
-                  { key: "title-asc", label: "A-Z" },
-                  { key: "title-desc", label: "Z-A" },
                 ].map((opt) => {
                   const sel = `${sortField}-${sortDir}` === opt.key;
                   return (
@@ -646,10 +647,10 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
 
         {/* Table */}
         {isLoading ? (
-          <div className={s.empty}>Loading Activities...</div>
+          <div className={s.empty}>Loading activities...</div>
         ) : filtered.length === 0 ? (
           <div className={s.empty}>
-            {search || overdueOnly || tab !== "ALL" ? "No Activities match your filters." : "No Activities yet."}
+            {search || overdueOnly || tab !== "ALL" ? "No tasks match your filters." : "Nothing dispatched here yet."}
             {(search || overdueOnly || tab !== "ALL") && (
               <div style={{ marginTop: 8 }}>
                 <Button size="small" appearance="outline" onClick={() => { setSearch(""); setAssigneeFilter(""); setAssetFilter(""); setDueFilter(""); setOverdueOnly(false); setTab("ALL"); }}>Clear filters</Button>
@@ -668,7 +669,7 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
                   <th className={s.th}>Status</th>
                   <th className={s.th}>Assigned to</th>
                   <th className={`${s.th} ${s.thSort} ${sortField === "dueDate" ? s.thActive : ""}`} onClick={() => { if (sortField === "dueDate") setSortDir((d) => d === "asc" ? "desc" : "asc"); else { setSortField("dueDate"); setSortDir("desc"); } }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>Due <svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 2L8 5H2z" fill={sortField === "dueDate" && sortDir === "asc" ? T.text : T.faint}/><path d="M5 8L2 5h6z" fill={sortField === "dueDate" && sortDir === "desc" ? T.text : T.faint}/></svg></span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>Scheduled <svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 2L8 5H2z" fill={sortField === "dueDate" && sortDir === "asc" ? T.text : T.faint}/><path d="M5 8L2 5h6z" fill={sortField === "dueDate" && sortDir === "desc" ? T.text : T.faint}/></svg></span>
                   </th>
                   <th className={s.th}>Asset</th>
                   <th className={`${s.th} ${s.thAction}`}></th>

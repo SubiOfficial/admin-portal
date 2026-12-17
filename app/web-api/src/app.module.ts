@@ -7,6 +7,7 @@ import { AttributesController, OrgAdminAttributesController } from './attributes
 import { ContentLookup } from './attributes/content-lookup.service';
 import { ItemAttributesService } from './attributes/item-attributes.service';
 import { AuthGuard } from './auth/auth.guard';
+import { WebAuthController } from './auth/web-auth.controller';
 import { SETTINGS, WebApiSettings, readSettings } from './config/settings';
 import { ApiServiceClient } from './gateway/api-service-client';
 import { DashboardController } from './dashboard/dashboard.controller';
@@ -22,6 +23,7 @@ import { WorkController } from './work/work.controller';
   imports: [PrismaModule, JwtModule.register({})],
   controllers: [
     HealthController,
+    WebAuthController,
     UsersController,
     DashboardController,
     WorkController,

@@ -2,26 +2,26 @@
 
 /* ---------- Theme tokens ---------- */
 .aq-loader {
-  --aq-blue: #3c86a3;
-  --aq-cyan: #63d6d8;
+  --aq-blue: #5BB517;
+  --aq-cyan: #00D4D4;
   --aq-bg: #ffffff;
   --aq-ai: #0f172a;
   --aq-msg: #5b6475;
-  --aq-blue-stroke: #3c86a3;
+  --aq-blue-stroke: #5BB517;
   --aq-duration: 4.4s;
 }
 .aq-loader.aq-dark {
   --aq-bg: #0d1b2a;
   --aq-ai: #ffffff;
   --aq-msg: #b6c2d4;
-  --aq-blue-stroke: #4e9dbd;
+  --aq-blue-stroke: #6CC528;
 }
 @media (prefers-color-scheme: dark) {
   .aq-loader.aq-auto {
     --aq-bg: #0d1b2a;
     --aq-ai: #ffffff;
     --aq-msg: #b6c2d4;
-    --aq-blue-stroke: #4e9dbd;
+    --aq-blue-stroke: #6CC528;
   }
 }
 

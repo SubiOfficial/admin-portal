@@ -52,35 +52,33 @@ export const NAV_ITEMS: readonly NavItem[] = [
     built: true,
     summary: "Counts across the organisation and your team's recent work.",
   },
-  // SPEC-038 US-004..US-006: the Org Admin's own monitoring and administration.
   {
-    key: "monitoring",
-    label: "Monitoring",
-    href: "/monitoring",
-    icon: "monitoring",
+    key: "users",
+    label: "Users",
+    href: "/users",
+    icon: "users",
     roles: ORG_ADMIN_ONLY,
     built: true,
-    summary: "Procedures, routines and tasks across your organisation, with a 6-month trend.",
+    summary: "Manage users in your organisation: invite, suspend, reactivate and assign roles.",
+  },
+  {
+    key: "billing",
+    label: "Billing",
+    href: "/billing",
+    icon: "subscription",
+    roles: ORG_ADMIN_ONLY,
+    built: true,
+    summary: "Your subscription plan, seat usage and billing details.",
   },
   {
     key: "trail",
-    label: "Activity trail",
+    label: "Activity Trail",
     href: "/activity-trail",
     icon: "trail",
     roles: ORG_ADMIN_ONLY,
     built: true,
     summary: "Who did what and when: tasks, people, content and audits.",
   },
-  {
-    key: "contacts",
-    label: "Company contacts",
-    href: "/company-contacts",
-    icon: "contacts",
-    roles: ORG_ADMIN_ONLY,
-    built: true,
-    summary: "The 2 to 3 people San-Tech contacts about your account and subscription.",
-  },
-  // SPEC-039 US-003 / US-004: the tenant's own names, modules and custom fields.
   {
     key: "configuration",
     label: "Configuration",
@@ -99,7 +97,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     built: true,
     summary: "Platform insights across all tenants: subscriptions, seats, adoption and trends. No customer data.",
   },
-  // SPEC-038 US-001..US-003: tenant accounts, contacts and aggregate usage. No people data or content.
   {
     key: "tenants",
     label: "Tenants",
@@ -112,65 +109,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     key: "approvals",
     label: "Approvals",
-    href: "/not-built/approvals",
+    href: "/pending-approvals",
     icon: "approvals",
     roles: APPROVERS,
-    built: false,
-    summary: "Review and decide submissions waiting for approval. GET /approvals (SPEC-028).",
-  },
-  {
-    key: "hierarchy",
-    label: "Hierarchy & Assets",
-    href: "/not-built/hierarchy",
-    icon: "hierarchy",
-    roles: ORG_ADMIN_ONLY,
-    built: false,
-    summary: "Configure levels, import the hierarchy and assets from CSV, edit and remove assets (SPEC-006 US-10, US-12).",
-  },
-  {
-    key: "users",
-    label: "Users",
-    href: "/not-built/users",
-    icon: "users",
-    roles: ORG_ADMIN_ONLY,
-    built: false,
-    summary: "Invite, suspend, reactivate and offboard users, and assign roles and scopes (SPEC-023).",
-  },
-  {
-    key: "reports",
-    label: "Reports",
-    href: "/not-built/reports",
-    icon: "reports",
-    roles: APPROVERS,
-    built: false,
-    summary: "Audit, BDA and procedure run reports for your sites and lines.",
-  },
-  {
-    key: "expert",
-    label: "Expert Work",
-    href: "/not-built/expert",
-    icon: "expert",
-    roles: ["ORG_ADMIN", "EXPERT"],
-    built: false,
-    summary: "Edit procedures, copy procedures across plants and edit audit logs remotely.",
-  },
-  {
-    key: "notifications",
-    label: "Notifications",
-    href: "/not-built/notifications",
-    icon: "notifications",
-    roles: ORG_ADMIN_ONLY,
-    built: false,
-    summary: "Configure notification and reminder events for the organisation (SPEC-022).",
-  },
-  {
-    key: "subscriptions",
-    label: "Subscriptions",
-    href: "/not-built/subscriptions",
-    icon: "subscription",
-    roles: PLATFORM,
-    built: false,
-    summary: "Subscription models, payment terms and seat limits.",
+    built: true,
+    summary: "Review and decide submissions waiting for approval.",
   },
   {
     key: "settings",
@@ -227,8 +170,8 @@ export interface NavSection {
   items: NavItem[];
 }
 
-const INSIGHTS_KEYS = new Set(["monitoring", "trail", "reports"]);
-const ADMIN_KEYS = new Set(["contacts", "configuration", "approvals", "hierarchy", "users", "notifications", "expert", "platform", "tenants", "subscriptions", "settings"]);
+const INSIGHTS_KEYS = new Set(["trail"]);
+const ADMIN_KEYS = new Set(["configuration", "approvals", "users", "billing", "platform", "tenants", "settings"]);
 
 export function navSections(roles: readonly Role[], showUnbuilt: boolean, meta: EffectiveMetadata | undefined): NavSection[] {
   const all = navFor(roles, showUnbuilt);

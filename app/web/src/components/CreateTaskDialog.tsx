@@ -1,7 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { apiFetch } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
+
+function MicButton({ onResult, size = 18 }: { onResult: (text: string) => void; size?: number }) {
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+  const supported = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+  if (!supported) return null;
+  const toggle = () => {
+    if (listening) { recRef.current?.stop(); setListening(false); return; }
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const rec = new SR();
+    rec.lang = "en-US"; rec.interimResults = false; rec.maxAlternatives = 1;
+    rec.onresult = (e: any) => { const t = e.results[0][0].transcript; onResult(t); setListening(false); };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recRef.current = rec; rec.start(); setListening(true);
+  };
+  return (
+    <button type="button" onClick={toggle} title={listening ? "Stop listening" : "Voice search"} style={{
+      width: size + 10, height: size + 10, border: "none", backgroundColor: listening ? "#FCEDEE" : "transparent",
+      borderRadius: "50%", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0, padding: 0,
+      transition: "background-color 150ms",
+    }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={listening ? "#DC2626" : "#9CA3AF"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+      </svg>
+      {listening && <style>{`@keyframes mic-pulse { 0%,100% { opacity:1 } 50% { opacity:.4 } } button:has(svg[stroke="#DC2626"]) { animation: mic-pulse 1.2s ease-in-out infinite; }`}</style>}
+    </button>
+  );
+}
 
 interface AssignableUser { id: string; name: string; role: string; email: string }
 interface AssetOption { id: string; name: string; tagId?: string; type: string; parentId?: string }
@@ -17,12 +48,19 @@ const T = {
   font: "'IBM Plex Sans', -apple-system, sans-serif",
 } as const;
 
+const ROLE_COLORS: Record<string, { bg: string; color: string }> = {
+  OPERATOR: { bg: "#FDF3E4", color: "#8A4B08" },
+  SUPERVISOR: { bg: "#EEF2FC", color: "#1F4FC4" },
+  MANAGER: { bg: "#EAF5EC", color: "#2D7A3E" },
+  ORG_ADMIN: { bg: "#FCEDEE", color: "#B42335" },
+};
+
 const TYPES = [
-  { key: "PROCEDURE", label: "Procedure", sub: "Step-by-step work", color: T.blue, bg: T.blueTint, lookupType: null, icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></> },
-  { key: "ROUTINE", label: "Routine", sub: "Coming soon", color: T.purple, bg: T.purpleTint, lookupType: "Routine", comingSoon: true, icon: <><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></> },
-  { key: "INSPECTION", label: "Inspection", sub: "Coming soon", color: T.teal, bg: T.tealTint, lookupType: "Inspection", comingSoon: true, icon: <><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></> },
-  { key: "BDA", label: "BDA", sub: "Coming soon", color: T.green, bg: T.greenTint, lookupType: "BDA", comingSoon: true, icon: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></> },
-  { key: "AUDIT", label: "Audit", sub: "Coming soon", color: "#8A4B08", bg: "#FDF3E4", lookupType: "Audit", comingSoon: true, icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></> },
+  { key: "PROCEDURE", label: "Procedure", color: "#1F4FC4", bg: "#EEF2FC", lookupType: null, icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></> },
+  { key: "ROUTINE", label: "Routine", color: "#2D7A3E", bg: "#EAF5EC", lookupType: "Routine", comingSoon: true, icon: <><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M17 14l-5-3v6l5-3"/></> },
+  { key: "INSPECTION", label: "Inspection", color: "#2D7A3E", bg: "#EAF5EC", lookupType: "Inspection", comingSoon: true, icon: <><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></> },
+  { key: "BDA", label: "BDA", color: "#D97A2B", bg: "#FDF5EC", lookupType: "BDA", comingSoon: true, icon: <><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></> },
+  { key: "AUDIT", label: "Audit", color: "#6941C6", bg: "#F2EEFB", lookupType: "Audit", comingSoon: true, icon: <><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><circle cx="12" cy="14" r="2"/><path d="M12 16v1"/></> },
 ];
 
 function getInitials(name: string): { text: string; bg: string; color: string } {
@@ -54,7 +92,7 @@ function SuccessToast({ visible }: { visible: boolean }) {
 
 function UnsavedDialog({ onSaveDraft, onDiscard, onKeepEditing }: { onSaveDraft: () => void; onDiscard: () => void; onKeepEditing: () => void }) {
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 1100, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: T.font }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 15000, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: T.font }}>
       <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(22,25,32,0.5)" }} onClick={onKeepEditing} />
       <div style={{ position: "relative", width: "420px", backgroundColor: T.bg, borderRadius: "14px", padding: "28px", boxShadow: "0 24px 60px rgba(0,0,0,0.25)", zIndex: 1, display: "flex", flexDirection: "column", gap: "16px", alignItems: "center", textAlign: "center" }}>
         <div style={{ width: "48px", height: "48px", borderRadius: "50%", backgroundColor: T.redTint, display: "grid", placeItems: "center" }}>
@@ -76,43 +114,44 @@ const SELECTABLE = new Set(["ASSET", "SUBASSET"]);
 const HIERARCHY = new Set(["PLANT", "FLOOR", "AREA", "LINE", "CLASSIFICATION"]);
 
 const DEPTH_ICONS: Array<{ color: string; bg: string; paths: string[] }> = [
-  { color: "#2D7A3E", bg: "#EAF5EC", paths: [
+  { color: "#6B7280", bg: "#F3F4F6", paths: [
     "M3 21h18", "M5 21V7l8-4v18", "M19 21V11l-6-4",
     "M9 9v.01", "M9 12v.01", "M9 15v.01", "M15 15v.01", "M15 12v.01",
   ] },
-  { color: "#1F4FC4", bg: "#EEF2FC", paths: [
+  { color: "#6B7280", bg: "#F3F4F6", paths: [
     "M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5",
   ] },
-  { color: "#0E7C77", bg: "#E9F5F4", paths: [
+  { color: "#6B7280", bg: "#F3F4F6", paths: [
+    "M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5",
+  ] },
+  { color: "#6B7280", bg: "#F3F4F6", paths: [
     "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
   ] },
-  { color: "#6941C6", bg: "#F2EEFB", paths: [
+  { color: "#6B7280", bg: "#F3F4F6", paths: [
     "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
-  ] },
-  { color: "#8A4B08", bg: "#FDF3E4", paths: [
-    "M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18",
   ] },
 ];
 
+const CLASSIFICATION_BY_DEPTH: Array<{ color: string; bg: string; svg: React.ReactNode }> = [
+  { color: "#6B7280", bg: "#F3F4F6", svg: <><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M15 15v.01M15 12v.01"/></> },
+  { color: "#0E7C77", bg: "#E9F5F4", svg: <><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></> },
+  { color: "#0E7C77", bg: "#E9F5F4", svg: <><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></> },
+  { color: "#6941C6", bg: "#F2EEFB", svg: <><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></> },
+  { color: "#6941C6", bg: "#F2EEFB", svg: <><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></> },
+];
+
+const ASSET_ICON = { color: "#C4391F", bg: "#FEF3F2", svg: <><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05"/><path d="M12 22.08V12"/></> };
+const SUBASSET_ICON = { color: "#C4391F", bg: "#FEF3F2", svg: <><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></> };
+
 function HierarchyIcon({ type, size = 16, depth = 0 }: { type: string; size?: number; depth?: number }) {
   const boxSize = size + 10;
-  if (type === "ASSET" || type === "SUBASSET") {
-    const c = "#C4391F";
-    const bg = "#FEF3F2";
-    return (
-      <div style={{ width: boxSize, height: boxSize, borderRadius: "8px", backgroundColor: bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-          {type === "ASSET" && <><path d="M3.27 6.96L12 12.01l8.73-5.05"/><path d="M12 22.08V12"/></>}
-        </svg>
-      </div>
-    );
-  }
-  const ds = DEPTH_ICONS[Math.min(depth, DEPTH_ICONS.length - 1)];
+  const icon = type === "ASSET" ? ASSET_ICON
+    : type === "SUBASSET" ? SUBASSET_ICON
+    : CLASSIFICATION_BY_DEPTH[Math.min(depth, CLASSIFICATION_BY_DEPTH.length - 1)];
   return (
-    <div style={{ width: boxSize, height: boxSize, borderRadius: "8px", backgroundColor: ds.bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={ds.color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-        {ds.paths.map((d, i) => <path key={i} d={d}/>)}
+    <div style={{ width: boxSize, height: boxSize, borderRadius: "8px", backgroundColor: icon.bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={icon.color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        {icon.svg}
       </svg>
     </div>
   );
@@ -127,7 +166,14 @@ interface TreeNodeProps {
 }
 
 function TreeNode({ node, depth, assetTree, assetSearch, expandedNodes, setExpandedNodes, selectedAsset, onSelect }: TreeNodeProps) {
-  const children = (assetTree.childMap.get(node.id) ?? []).filter((c) => !assetSearch || assetTree.matchesSearch(c, assetSearch.toLowerCase()));
+  const children = (assetTree.childMap.get(node.id) ?? [])
+    .filter((c) => !assetSearch || assetTree.matchesSearch(c, assetSearch.toLowerCase()))
+    .sort((a, b) => {
+      const aIsHierarchy = HIERARCHY.has(a.type) ? 0 : 1;
+      const bIsHierarchy = HIERARCHY.has(b.type) ? 0 : 1;
+      if (aIsHierarchy !== bIsHierarchy) return aIsHierarchy - bIsHierarchy;
+      return a.name.localeCompare(b.name);
+    });
   const isAsset = SELECTABLE.has(node.type);
   const isHierarchy = HIERARCHY.has(node.type);
   const hasChildren = children.length > 0;
@@ -273,7 +319,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
       const kids = childMap.get(nodeId) ?? [];
       let c = 0;
       for (const k of kids) {
-        if (k.type === "ASSET" || k.type === "SUBASSET") c++;
+        if (k.type === "ASSET") c++;
         c += countAssets(k.id);
       }
       return c;
@@ -349,7 +395,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
     if (!title.trim()) errs.title = "Title is required";
     if (!draft) {
       if (!selectedAsset) errs.asset = "Asset is required";
-      if (!dueDate) errs.dueDate = "Due date is required";
+      if (!dueDate) errs.dueDate = "Scheduled date is required";
       if (!assignedTo) errs.assignedTo = "Assignment is required";
       if (selectedItems.length === 0) errs.items = "Add at least one item";
     }
@@ -404,9 +450,8 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
   }, [isDirty, onClose]);
 
   const changeType = useCallback((key: string) => {
-    setActivityType(key);
+    setActivityType((prev) => { if (prev !== key) { setShowItemPicker(false); } return key; });
     setItemSearch("");
-    setShowItemPicker(false);
   }, []);
 
   if (!open && !showToast) return null;
@@ -422,19 +467,12 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
   return (
     <>
       <SuccessToast visible={showToast} />
-      {showUnsavedDialog && (
-        <UnsavedDialog
-          onSaveDraft={() => { setShowUnsavedDialog(false); doSubmit(true); }}
-          onDiscard={() => { setShowUnsavedDialog(false); resetForm(); onClose(); }}
-          onKeepEditing={() => setShowUnsavedDialog(false)}
-        />
-      )}
-      <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", justifyContent: "center", paddingTop: "40px", fontFamily: T.font, animation: "fadeIn 200ms ease-out" }}>
+      <div style={{ position: "fixed", inset: 0, zIndex: 5000, display: "flex", justifyContent: "center", paddingTop: "40px", fontFamily: T.font, animation: "fadeIn 200ms ease-out" }}>
         <style>{`@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } } @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }`}</style>
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(22,25,32,0.42)", transition: "opacity 200ms" }} onClick={tryClose} />
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.08)" }} onClick={tryClose} />
         <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" style={{
-          position: "relative", width: "680px", maxHeight: "calc(100vh - 80px)", backgroundColor: T.bg,
-          borderRadius: "16px", boxShadow: "0 24px 60px rgba(16,18,24,0.24)", display: "flex", flexDirection: "column", overflow: "hidden", zIndex: 1,
+          position: "relative", width: "680px", maxHeight: "calc(100vh - 80px)", backgroundColor: "#FFFFFF",
+          borderRadius: "16px", boxShadow: "0 8px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)", display: "flex", flexDirection: "column", overflow: "hidden", zIndex: 1,
           animation: "slideUp 300ms ease-out",
         }}>
           {/* Header */}
@@ -443,7 +481,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: "20px", fontWeight: 600, color: T.text }}>{isEdit ? "Edit Draft" : "Create New Activity"}</div>
+              <div style={{ fontSize: "20px", fontWeight: 600, color: T.text }}>{isEdit ? "Edit Draft" : "Create Activity"}</div>
               <div style={{ fontSize: "13px", color: T.muted }}>{isEdit ? "Update and dispatch your draft activity." : "Give a job to an operator."}</div>
             </div>
             <button onClick={tryClose} type="button" style={{ width: "36px", height: "36px", border: `1px solid ${T.border}`, borderRadius: "8px", backgroundColor: T.bg, cursor: "pointer", display: "grid", placeItems: "center" }} aria-label="Close">
@@ -484,12 +522,22 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                     </button>
                   </div>
+                ) : !assetDropdownOpen ? (
+                  <div onClick={() => { setAssetDropdownOpen(true); setAssetSearch(""); }} style={{
+                    width: "100%", height: "42px", border: errBorder("asset"), borderRadius: "8px",
+                    padding: "0 12px", fontSize: "14px", color: T.faint, fontFamily: T.font,
+                    boxSizing: "border-box", display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", backgroundColor: "#fff",
+                  }}>
+                    <span>Select an asset</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2" strokeLinecap="round" style={{ marginLeft: "auto" }}><path d="M6 9l6 6 6-6"/></svg>
+                  </div>
                 ) : (
                   <>
                     <div style={{ position: "relative", marginBottom: "8px" }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "10px", top: "11px", zIndex: 1 }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                      <input value={assetSearch} onChange={(e) => { setAssetSearch(e.target.value); clearFieldError("asset"); }} onFocus={() => setAssetDropdownOpen(true)} placeholder="Search by name or tag ID" style={{ width: "100%", height: "38px", border: `1px solid ${T.inputBorder}`, borderRadius: "8px", padding: "0 10px 0 32px", fontSize: "13px", color: T.text, fontFamily: T.font, boxSizing: "border-box", outline: "none" }} />
-                      {assetDropdownOpen && <button type="button" onClick={() => setAssetDropdownOpen(false)} style={{ position: "absolute", right: "8px", top: "8px", width: "22px", height: "22px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "grid", placeItems: "center", borderRadius: "50%", color: T.muted, padding: 0 }} aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>}
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "10px", top: "12px", zIndex: 1 }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                      <input autoFocus value={assetSearch} onChange={(e) => { setAssetSearch(e.target.value); clearFieldError("asset"); }} placeholder="Search by name or tag ID" style={{ width: "100%", height: "42px", border: `1px solid ${T.blue}`, borderRadius: "8px", padding: "0 64px 0 32px", fontSize: "14px", color: T.text, fontFamily: T.font, boxSizing: "border-box", outline: "none", boxShadow: `0 0 0 2px ${T.blue}20` }} />
+                      <span style={{ position: "absolute", right: "30px", top: "8px" }}><MicButton size={16} onResult={(t) => { setAssetSearch(t); clearFieldError("asset"); }} /></span>
+                      <button type="button" onClick={() => setAssetDropdownOpen(false)} style={{ position: "absolute", right: "8px", top: "10px", width: "22px", height: "22px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "grid", placeItems: "center", borderRadius: "50%", color: T.muted, padding: 0 }} aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                     </div>
                     {assetDropdownOpen && (
                       <div style={{ border: `1px solid ${T.border}`, borderRadius: "10px", maxHeight: "280px", overflowY: "auto" }}>
@@ -510,10 +558,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
               {/* Description */}
               <div>
                 <label style={{ fontSize: "13px", fontWeight: 600, color: T.text, display: "block", marginBottom: "7px" }}>Description</label>
-                <div style={{ position: "relative" }}>
-                  <textarea value={description} onChange={(e) => { setDescription(e.target.value.slice(0, 500)); clearFieldError("description"); }} placeholder="Describe the activity" rows={2} style={{ width: "100%", border: errBorder("description"), borderRadius: "8px", padding: "10px 12px", fontSize: "14px", color: T.text, fontFamily: T.font, resize: "vertical", boxSizing: "border-box" }} />
-                  <span style={{ position: "absolute", right: "10px", bottom: "8px", fontSize: "11px", color: T.faint }}>{description.length} / 500</span>
-                </div>
+                <textarea value={description} onChange={(e) => { setDescription(e.target.value.slice(0, 500)); clearFieldError("description"); }} placeholder="Details the assignee needs to do the work" rows={5} style={{ width: "100%", border: errBorder("description"), borderRadius: "8px", padding: "10px 12px", fontSize: "14px", color: T.text, fontFamily: T.font, resize: "none", boxSizing: "border-box" }} />
                 {fieldErrors.description && <div style={{ fontSize: "12px", color: T.red, marginTop: "4px" }}>{fieldErrors.description}</div>}
               </div>
             </div>
@@ -522,8 +567,8 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
             <div style={{ border: `1px solid ${T.border}`, borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div>
-                  <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>{currentType.label}</div>
-                  <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>Select the type of activity to create</div>
+                  <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>Category <span style={{ color: T.red }}>*</span></div>
+                  <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>The operator works through them in this order</div>
                 </div>
                 {(() => {
                   const canAdd = title.trim() !== "" && selectedAsset !== "";
@@ -536,7 +581,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                       cursor: canAdd ? "pointer" : "not-allowed", fontFamily: T.font, opacity: canAdd ? 1 : 0.7,
                     }}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                      Add Item
+                      {currentType.label}s
                     </button>
                   );
                 })()}
@@ -547,7 +592,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                   const typeItemCount = (itemsByType[t.key] ?? []).length;
                   const disabled = !!("comingSoon" in t && t.comingSoon);
                   return (
-                    <button key={t.key} type="button" onClick={() => { if (!disabled) changeType(t.key); }} aria-pressed={sel} disabled={disabled} style={{
+                    <button key={t.key} type="button" onClick={() => { if (!disabled) { changeType(t.key); if (sel && title.trim() && selectedAsset) setShowItemPicker(true); } }} aria-pressed={sel} disabled={disabled} style={{
                       padding: "10px", border: sel ? `1.5px solid ${T.blue}` : `1px solid ${T.border}`,
                       borderRadius: "10px", backgroundColor: sel ? T.blueSelected : T.bg,
                       cursor: disabled ? "not-allowed" : "pointer",
@@ -569,7 +614,6 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={t.color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{t.icon}</svg>
                       </div>
                       <div style={{ fontSize: "13px", fontWeight: 600, color: T.text, fontFamily: T.font }}>{t.label}</div>
-                      <div style={{ fontSize: "11px", color: T.muted, fontFamily: T.font, lineHeight: 1.3 }}>{t.sub}</div>
                     </button>
                   );
                 })}
@@ -602,121 +646,153 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
               {/* Default message when no items and picker not open */}
               {selectedItems.length === 0 && !showItemPicker && (
                 <div style={{ borderTop: `1px solid ${T.divider}`, paddingTop: "16px", textAlign: "center", padding: "20px 16px" }}>
-                  <div style={{ fontSize: "13px", color: fieldErrors.items ? T.red : T.faint, fontFamily: T.font }}>{fieldErrors.items ? fieldErrors.items : <>Click <strong style={{ color: T.blue }}>Add Item</strong> to browse and add {currentType.label.toLowerCase()}s to this activity.</>}</div>
+                  <div style={{ fontSize: "13px", color: fieldErrors.items ? T.red : T.faint, fontFamily: T.font }}>{fieldErrors.items ? fieldErrors.items : selectedAsset ? <>Click <strong style={{ color: T.blue }}>{currentType.label}s</strong> to browse and add {currentType.label.toLowerCase()}s to this activity.</> : `Select an asset first. Only its ${currentType.label.toLowerCase()}s can be added.`}</div>
                 </div>
               )}
 
-              {/* Item picker - shown when Add Item is clicked */}
-              {showItemPicker && (
-                <div style={{ borderTop: `1px solid ${T.divider}`, paddingTop: "12px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                    <div style={{ position: "relative", flex: 1 }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "10px", top: "9px" }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                      <input value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} placeholder={`Search ${currentType.label.toLowerCase()}s`} style={{ width: "100%", height: "34px", border: `1px solid ${T.inputBorder}`, borderRadius: "8px", padding: "0 10px 0 30px", fontSize: "12px", color: T.text, fontFamily: T.font, boxSizing: "border-box" }} />
-                    </div>
-                    <button type="button" onClick={() => setShowItemPicker(false)} style={{ marginLeft: "8px", width: "28px", height: "28px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "grid", placeItems: "center", borderRadius: "6px", color: T.muted }} aria-label="Close picker">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                  </div>
-                  {/* Filter bar */}
-                  <div style={{ display: "flex", gap: "8px", marginBottom: "8px", flexWrap: "wrap" }}>
-                    <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} style={{ height: "30px", border: `1px solid ${T.inputBorder}`, borderRadius: "8px", padding: "0 8px", fontSize: "12px", color: T.textSec, fontFamily: T.font, backgroundColor: T.bg, cursor: "pointer" }}>
-                      {categories.map((c) => <option key={c} value={c}>{c === "All" ? "Category  All" : c}</option>)}
-                    </select>
-                    <select value={itemSort} onChange={(e) => setItemSort(e.target.value)} style={{ height: "30px", border: `1px solid ${T.inputBorder}`, borderRadius: "8px", padding: "0 8px", fontSize: "12px", color: T.textSec, fontFamily: T.font, backgroundColor: T.bg, cursor: "pointer" }}>
-                      <option value="newest">Sort  Newest</option>
-                      <option value="oldest">Sort  Oldest</option>
-                      <option value="az">Sort  A-Z</option>
-                      <option value="za">Sort  Z-A</option>
-                    </select>
-                    <span style={{ fontSize: "12px", color: T.faint, fontFamily: T.font, alignSelf: "center", marginLeft: "auto" }}>{filteredItems.filter((p) => !selectedItems.includes(p.id)).length} available</span>
-                  </div>
-                  <div style={{ border: `1px solid ${T.border}`, borderRadius: "10px", maxHeight: "240px", overflowY: "auto" }}>
-                    {filteredItems.length === 0 && <div style={{ padding: "16px", fontSize: "13px", color: T.faint, textAlign: "center" }}>{itemsQuery.isPending ? "Loading..." : `No ${currentType.label.toLowerCase()}s found.`}</div>}
-                    {filteredItems.filter((p) => !selectedItems.includes(p.id)).slice(0, 50).map((p, i) => {
-                      return (
-                        <div key={p.id} style={{
-                          display: "flex", alignItems: "center", gap: "12px", padding: "10px 14px",
-                          borderTop: i > 0 ? `1px solid ${T.rowDivider}` : "none",
-                          backgroundColor: T.bg,
-                        }}>
-                          <div style={{ width: "32px", height: "32px", borderRadius: "8px", backgroundColor: currentType.bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={currentType.color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{currentType.icon}</svg>
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: T.font }}>{p.title}</div>
-                            <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{p.category ? `${p.category} - ` : ""}{currentType.label}{p.status ? ` - ${p.status}` : ""}</div>
-                          </div>
-                          <button type="button" onClick={() => setSelectedItems((prev) => [...prev, p.id])} style={{ width: "32px", height: "32px", border: "none", backgroundColor: T.blue, borderRadius: "8px", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0 }} aria-label="Add">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              {/* Item picker bottom sheet (portal) */}
+              {showItemPicker && (() => {
+                const available = filteredItems.filter((p) => !selectedItems.includes(p.id));
+                const assetName = selectedAssetObj?.name ?? "";
+                document.body.style.overflow = "hidden";
+                const cleanup = () => { document.body.style.overflow = ""; };
+                return createPortal(
+                  <div style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={() => { cleanup(); setShowItemPicker(false); }}>
+                    <div style={{ position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", backdropFilter: "blur(2px)" }} />
+                    <div onClick={(e) => e.stopPropagation()} style={{
+                      position: "relative", width: "100%", maxWidth: "680px", maxHeight: "85vh",
+                      backgroundColor: "#fff", borderRadius: "20px 20px 0 0",
+                      boxShadow: "0 -8px 40px rgba(0,0,0,0.15)",
+                      display: "flex", flexDirection: "column",
+                      animation: "sheetUp 300ms ease-out",
+                    }}>
+                      <style>{`@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }`}</style>
+                      {/* Handle bar */}
+                      <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 4px" }}>
+                        <div style={{ width: "36px", height: "4px", borderRadius: "2px", backgroundColor: "#D1D5DB" }} />
+                      </div>
+                      {/* Header */}
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "8px 20px 14px" }}>
+                        <div>
+                          <div style={{ fontSize: "18px", fontWeight: 700, color: T.text, fontFamily: T.font }}>{currentType.label}s</div>
+                          {assetName && <div style={{ fontSize: "13px", color: T.muted, fontFamily: T.font }}>For {assetName}</div>}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                          {selectedItems.length > 0 && (
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "4px 10px", borderRadius: "99px", fontSize: "12px", fontWeight: 600, backgroundColor: "#DCFCE7", color: "#16A34A" }}>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                {selectedItems.length} selected
+                              </span>
+                              <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); }} style={{ fontSize: "12px", fontWeight: 600, color: T.blue, backgroundColor: "transparent", border: "none", cursor: "pointer", fontFamily: T.font, textDecoration: "underline" }}>
+                                View all
+                              </button>
+                            </div>
+                          )}
+                          <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); }} style={{ width: "32px", height: "32px", border: `1px solid ${T.border}`, borderRadius: "50%", backgroundColor: "#fff", cursor: "pointer", display: "grid", placeItems: "center" }} aria-label="Close">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                           </button>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                      </div>
+                      {/* Search */}
+                      <div style={{ padding: "0 20px 10px", position: "relative" }}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "30px", top: "10px" }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} placeholder={`Search ${currentType.label.toLowerCase()}s by name`} style={{ width: "100%", height: "40px", border: `1px solid ${T.inputBorder}`, borderRadius: "10px", padding: "0 40px 0 40px", fontSize: "14px", color: T.text, fontFamily: T.font, boxSizing: "border-box" }} />
+                        <span style={{ position: "absolute", right: "24px", top: "4px" }}><MicButton size={14} onResult={(t) => setItemSearch(t)} /></span>
+                      </div>
+                      {/* Filters */}
+                      <div style={{ display: "flex", gap: "8px", padding: "0 20px 10px", flexWrap: "wrap" }}>
+                        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} style={{ height: "32px", border: `1px solid ${T.inputBorder}`, borderRadius: "8px", padding: "0 10px", fontSize: "13px", color: T.textSec, fontFamily: T.font, backgroundColor: "#fff", cursor: "pointer" }}>
+                          {categories.map((c) => <option key={c} value={c}>{c === "All" ? "Category  All" : c}</option>)}
+                        </select>
+                        <select value={itemSort} onChange={(e) => setItemSort(e.target.value)} style={{ height: "32px", border: `1px solid ${T.inputBorder}`, borderRadius: "8px", padding: "0 10px", fontSize: "13px", color: T.textSec, fontFamily: T.font, backgroundColor: "#fff", cursor: "pointer" }}>
+                          <option value="newest">Sort  Newest</option><option value="oldest">Sort  Oldest</option><option value="az">Sort  A-Z</option>
+                        </select>
+                      </div>
+                      {/* Asset heading */}
+                      {assetName && (
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px 20px", borderTop: `1px solid ${T.divider}`, borderBottom: `1px solid ${T.divider}`, backgroundColor: "#FAFAF8" }}>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E7C77" strokeWidth="1.6" strokeLinecap="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                          <span style={{ fontSize: "13px", fontWeight: 600, color: T.textSec, fontFamily: T.font }}>{currentType.label}s on {assetName}</span>
+                          <span style={{ marginLeft: "auto", width: "22px", height: "22px", borderRadius: "50%", backgroundColor: T.blue, color: "#fff", display: "grid", placeItems: "center", fontSize: "11px", fontWeight: 700 }}>{available.length}</span>
+                        </div>
+                      )}
+                      {/* List */}
+                      <div style={{ flex: 1, overflowY: "auto", padding: "0" }}>
+                        {filteredItems.length === 0 && <div style={{ padding: "24px", fontSize: "14px", color: T.faint, textAlign: "center" }}>{itemsQuery.isPending ? "Loading..." : `No ${currentType.label.toLowerCase()}s found.`}</div>}
+                        {filteredItems.slice(0, 50).map((p, i) => {
+                          const isAdded = selectedItems.includes(p.id);
+                          return (
+                            <div key={p.id} style={{ display: "flex", alignItems: "flex-start", gap: "12px", padding: "14px 20px", borderTop: i > 0 ? `1px solid ${T.rowDivider}` : "none", backgroundColor: isAdded ? "#F0F7FF" : "#fff" }}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: "15px", fontWeight: 600, color: T.text, fontFamily: T.font }}>{p.title}</div>
+                                <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font, marginTop: "3px" }}>{p.category ? `${p.category} · ` : ""}{assetName}</div>
+                                <div style={{ fontSize: "11px", color: T.faint, fontFamily: T.font, marginTop: "2px" }}>Created {new Date(p.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div>
+                              </div>
+                              {isAdded ? (
+                                <button type="button" onClick={() => setSelectedItems((prev) => prev.filter((id) => id !== p.id))} style={{ width: "36px", height: "36px", border: "1.5px solid #FECACA", backgroundColor: "#FEF2F2", borderRadius: "10px", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0, marginTop: "4px" }} aria-label="Remove">
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                </button>
+                              ) : (
+                                <button type="button" onClick={() => setSelectedItems((prev) => [...prev, p.id])} style={{ width: "36px", height: "36px", border: "none", backgroundColor: T.blue, borderRadius: "10px", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0, marginTop: "4px" }} aria-label="Add">
+                                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {/* Done button */}
+                      <div style={{ padding: "12px 20px 20px", borderTop: `1px solid ${T.divider}` }}>
+                        <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); }} style={{ width: "100%", height: "48px", backgroundColor: T.blue, color: "#fff", border: "none", borderRadius: "12px", fontSize: "16px", fontWeight: 600, cursor: "pointer", fontFamily: T.font }}>
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  </div>,
+                  document.body,
+                );
+              })()}
             </div>
 
             {/* Block 2: When */}
             <div style={{ border: `1px solid ${T.border}`, borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>When</div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>When</div>
+                <div style={{ fontSize: "11px", color: T.faint, fontFamily: T.font }}>
+                  Actual: {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, {new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                </div>
+              </div>
               <div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
                   <div style={{ width: "28px", height: "28px", borderRadius: "8px", backgroundColor: "#FDF3E4", display: "grid", placeItems: "center", flexShrink: 0 }}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A4B08" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                   </div>
-                  <label style={{ fontSize: "13px", fontWeight: 600, color: T.text }}>Due Date <span style={{ color: T.red }}>*</span></label>
+                  <label style={{ fontSize: "13px", fontWeight: 600, color: T.text }}>Scheduled Date <span style={{ color: T.red }}>*</span></label>
                   {dueDate && (
                     <span style={{ marginLeft: "auto", fontSize: "12px", color: T.blue, fontWeight: 500, fontFamily: T.font }}>
                       {new Date(dueDate + "T00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
                     </span>
                   )}
                 </div>
-                {(() => {
-                  const parts = dueDate ? dueDate.split("-") : ["", "", ""];
-                  const y = parts[0] ?? ""; const m = parts[1] ?? ""; const d = parts[2] ?? "";
-                  const setDatePart = (year: string, month: string, day: string) => {
-                    if (year && month && day) { setDueDate(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`); clearFieldError("dueDate"); }
-                    else { setDueDate(""); }
-                  };
-                  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-                  const daysInMonth = m && y ? new Date(Number(y), Number(m), 0).getDate() : 31;
-                  const selStyle: React.CSSProperties = { height: "44px", border: errBorder("dueDate"), borderRadius: "10px", padding: "0 12px", fontSize: "14px", color: T.text, fontFamily: T.font, cursor: "pointer", backgroundColor: "#FFFFFF", transition: "border-color 150ms, box-shadow 150ms", outline: "none" };
-                  return (
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <div style={{ flex: 1, position: "relative" }}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "10px", top: "15px", pointerEvents: "none" }}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                        <select value={d} onChange={(e) => setDatePart(y, m, e.target.value)} style={{ ...selStyle, width: "100%", paddingLeft: "30px" }}
-                          onFocus={(e) => { e.currentTarget.style.borderColor = T.blue; e.currentTarget.style.boxShadow = `0 0 0 2px ${T.blue}20`; }}
-                          onBlur={(e) => { e.currentTarget.style.borderColor = T.inputBorder; e.currentTarget.style.boxShadow = "none"; }}>
-                          <option value="">Day</option>
-                          {Array.from({ length: daysInMonth }, (_, i) => <option key={i + 1} value={String(i + 1).padStart(2, "0")}>{i + 1}</option>)}
-                        </select>
-                      </div>
-                      <div style={{ flex: 1.4, position: "relative" }}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "10px", top: "15px", pointerEvents: "none" }}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/></svg>
-                        <select value={m} onChange={(e) => setDatePart(y, e.target.value, d)} style={{ ...selStyle, width: "100%", paddingLeft: "30px" }}
-                          onFocus={(e) => { e.currentTarget.style.borderColor = T.blue; e.currentTarget.style.boxShadow = `0 0 0 2px ${T.blue}20`; }}
-                          onBlur={(e) => { e.currentTarget.style.borderColor = T.inputBorder; e.currentTarget.style.boxShadow = "none"; }}>
-                          <option value="">Month</option>
-                          {months.map((name, i) => <option key={i} value={String(i + 1).padStart(2, "0")}>{name}</option>)}
-                        </select>
-                      </div>
-                      <div style={{ flex: 1.1, position: "relative" }}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "10px", top: "15px", pointerEvents: "none" }}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        <select value={y} onChange={(e) => setDatePart(e.target.value, m, d)} style={{ ...selStyle, width: "100%", paddingLeft: "30px" }}
-                          onFocus={(e) => { e.currentTarget.style.borderColor = T.blue; e.currentTarget.style.boxShadow = `0 0 0 2px ${T.blue}20`; }}
-                          onBlur={(e) => { e.currentTarget.style.borderColor = T.inputBorder; e.currentTarget.style.boxShadow = "none"; }}>
-                          <option value="">Year</option>
-                          {[2025, 2026, 2027, 2028, 2029, 2030].map((yr) => <option key={yr} value={String(yr)}>{yr}</option>)}
-                        </select>
-                      </div>
-                    </div>
-                  );
-                })()}
+                <div style={{ display: "flex", gap: "8px", marginBottom: "10px" }}>
+                  <div style={{ flex: 1, position: "relative" }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "10px", top: "13px", pointerEvents: "none" }}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <input type="date" value={dueDate} min={todayStr} onChange={(e) => { setDueDate(e.target.value); clearFieldError("dueDate"); }}
+                      style={{ width: "100%", height: "42px", border: errBorder("dueDate"), borderRadius: "10px", padding: "0 12px 0 32px", fontSize: "14px", color: T.text, fontFamily: T.font, boxSizing: "border-box", cursor: "pointer", backgroundColor: "#fff" }} />
+                  </div>
+                  <div style={{ position: "relative" }}>
+                    <input type="text" placeholder="or type: 25 Dec 2026" value={dueDate ? new Date(dueDate + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""}
+                      onChange={(e) => {
+                        const v = e.target.value.trim();
+                        const parsed = new Date(v);
+                        if (!isNaN(parsed.getTime()) && parsed.getFullYear() > 2000) { setDueDate(parsed.toISOString().split("T")[0]); clearFieldError("dueDate"); }
+                      }}
+                      style={{ width: "180px", height: "42px", border: `1px solid ${T.inputBorder}`, borderRadius: "10px", padding: "0 12px", fontSize: "13px", color: T.text, fontFamily: T.font, boxSizing: "border-box", backgroundColor: "#fff" }} />
+                  </div>
+                </div>
                 {fieldErrors.dueDate && <div style={{ fontSize: "12px", color: T.red, marginTop: "4px" }}>{fieldErrors.dueDate}</div>}
-                <div style={{ display: "flex", gap: "6px", marginTop: "10px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                   {[
                     { label: "Today", val: todayStr, icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2" },
                     { label: "Tomorrow", val: tomorrowStr, icon: "M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" },
@@ -747,12 +823,6 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
 
             {/* Block 3: Assigned To */}
             {(() => {
-              const ROLE_COLORS: Record<string, { bg: string; color: string; icon: string }> = {
-                OPERATOR: { bg: "#FDF3E4", color: "#8A4B08", icon: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8" },
-                SUPERVISOR: { bg: "#EEF2FC", color: "#1F4FC4", icon: "M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M8.5 3a4 4 0 1 0 0 8M20 8v6M23 11h-6" },
-                MANAGER: { bg: "#EAF5EC", color: "#2D7A3E", icon: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" },
-                ORG_ADMIN: { bg: "#FCEDEE", color: "#B42335", icon: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" },
-              };
               const selectedUser = (users.data ?? []).find((u) => u.id === assignedTo);
               const isDisabled = (u: AssignableUser) => u.role === "ORG_ADMIN" || u.id === currentUserId;
               const filteredUsers = (users.data ?? []).filter((u) => {
@@ -762,9 +832,8 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
               });
               return (
                 <div style={{ border: `1px solid ${T.border}`, borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "14px" }} onClick={(e) => e.stopPropagation()}>
-                  <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>Assigned To</div>
+                  <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>Assign to <span style={{ color: T.red }}>*</span></div>
                   <div>
-                    <label style={{ fontSize: "13px", fontWeight: 600, color: T.text, display: "block", marginBottom: "7px" }}>Operator <span style={{ color: T.red }}>*</span></label>
                     <div style={{ position: "relative" }}>
                       {selectedUser && !userDropOpen ? (
                         <div onClick={() => { setUserDropOpen(true); setUserSearch(""); }} style={{ width: "100%", height: "42px", border: errBorder("assignedTo"), borderRadius: "8px", padding: "0 36px 0 12px", fontSize: "14px", color: T.text, fontFamily: T.font, boxSizing: "border-box", display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", backgroundColor: T.bg }}>
@@ -774,34 +843,14 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                           <button type="button" onClick={(e) => { e.stopPropagation(); setAssignedTo(""); }} style={{ width: "20px", height: "20px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "grid", placeItems: "center", borderRadius: "50%", color: T.muted, padding: 0 }} aria-label="Clear"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                         </div>
                       ) : (
-                        <>
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "12px", top: "13px", zIndex: 1 }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                          <input value={userSearch} onChange={(e) => { setUserSearch(e.target.value); setUserDropOpen(true); }} onFocus={() => setUserDropOpen(true)} placeholder="Search by name, email or role" style={{ width: "100%", height: "42px", border: userDropOpen ? `1px solid ${T.blue}` : errBorder("assignedTo"), borderRadius: userDropOpen ? "8px 8px 0 0" : "8px", padding: "0 12px 0 36px", fontSize: "14px", color: T.text, fontFamily: T.font, boxSizing: "border-box", outline: "none" }} />
-                          {userDropOpen && (
-                            <div style={{ position: "absolute", top: "42px", left: 0, right: 0, zIndex: 10, backgroundColor: T.bg, border: `1px solid ${T.blue}`, borderTop: "none", borderRadius: "0 0 8px 8px", maxHeight: "240px", overflowY: "auto", boxShadow: "0 8px 24px rgba(0,0,0,0.12)" }}>
-                              {filteredUsers.length === 0 ? (
-                                <div style={{ padding: "14px", fontSize: "13px", color: T.faint, textAlign: "center" }}>No users found</div>
-                              ) : filteredUsers.map((u) => {
-                                const ini = getInitials(u.name);
-                                const disabled = isDisabled(u);
-                                const rc = ROLE_COLORS[u.role] ?? ROLE_COLORS.OPERATOR;
-                                return (
-                                  <div key={u.id} onClick={() => { if (!disabled) { setAssignedTo(u.id); setUserDropOpen(false); setUserSearch(""); clearFieldError("assignedTo"); } }} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", cursor: disabled ? "not-allowed" : "pointer", borderTop: `1px solid ${T.divider}`, backgroundColor: assignedTo === u.id ? T.blueTint : T.bg, opacity: disabled ? 0.45 : 1 }}
-                                    onMouseEnter={(e) => { if (!disabled) (e.currentTarget as HTMLDivElement).style.backgroundColor = T.blueTint; }}
-                                    onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.backgroundColor = assignedTo === u.id ? T.blueTint : T.bg; }}
-                                  >
-                                    <span style={{ width: "30px", height: "30px", borderRadius: "50%", display: "grid", placeItems: "center", fontSize: "11px", fontWeight: 600, backgroundColor: ini.bg, color: ini.color, flexShrink: 0 }}>{ini.text}</span>
-                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                      <div style={{ fontSize: "14px", fontWeight: 500, color: T.text, fontFamily: T.font }}>{u.name}</div>
-                                      <div style={{ fontSize: "11px", color: T.muted, fontFamily: T.font }}>{u.email}</div>
-                                    </div>
-                                    <span style={{ padding: "2px 8px", borderRadius: "99px", fontSize: "10px", fontWeight: 600, backgroundColor: rc.bg, color: rc.color, whiteSpace: "nowrap" }}>{u.role === "ORG_ADMIN" ? "Admin" : u.role === "SUPERVISOR" ? "Supervisor" : u.role === "OPERATOR" ? "Operator" : u.role}</span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </>
+                        <div onClick={() => setUserDropOpen(true)} style={{
+                          width: "100%", height: "42px", border: errBorder("assignedTo"), borderRadius: "8px",
+                          padding: "0 12px", fontSize: "14px", color: T.faint, fontFamily: T.font,
+                          boxSizing: "border-box", display: "flex", alignItems: "center", cursor: "pointer", backgroundColor: "#fff",
+                        }}>
+                          <span style={{ flex: 1 }}>Select a person</span>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
+                        </div>
                       )}
                     </div>
                     {fieldErrors.assignedTo && <div style={{ fontSize: "12px", color: T.red, marginTop: "4px" }}>{fieldErrors.assignedTo}</div>}
@@ -811,8 +860,70 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
             })()}
           </form>
 
+          {/* User picker bottom sheet */}
+          {userDropOpen && (() => {
+            const q = userSearch.toLowerCase();
+            const list = (users.data ?? []).filter((u: any) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q));
+            const isDisabled = (u: AssignableUser) => u.role === "ORG_ADMIN" || u.id === currentUserId;
+            document.body.style.overflow = "hidden";
+            return createPortal(
+              <div style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={() => { document.body.style.overflow = ""; setUserDropOpen(false); }}>
+                <div style={{ position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", backdropFilter: "blur(2px)" }} />
+                <div onClick={(e) => e.stopPropagation()} style={{
+                  position: "relative", width: "100%", maxWidth: "680px", maxHeight: "80vh",
+                  backgroundColor: "#fff", borderRadius: "20px 20px 0 0",
+                  boxShadow: "0 -8px 40px rgba(0,0,0,0.15)", display: "flex", flexDirection: "column",
+                  animation: "sheetUp 300ms ease-out",
+                }}>
+                  <style>{`@keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }`}</style>
+                  <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 4px" }}>
+                    <div style={{ width: "36px", height: "4px", borderRadius: "2px", backgroundColor: "#D1D5DB" }} />
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 20px 14px" }}>
+                    <div>
+                      <div style={{ fontSize: "18px", fontWeight: 700, color: T.text, fontFamily: T.font }}>Select a person</div>
+                      <div style={{ fontSize: "13px", color: T.muted, fontFamily: T.font }}>{list.length} people</div>
+                    </div>
+                    <button type="button" onClick={() => setUserDropOpen(false)} style={{ width: "32px", height: "32px", border: `1px solid ${T.border}`, borderRadius: "50%", backgroundColor: "#fff", cursor: "pointer", display: "grid", placeItems: "center" }} aria-label="Close">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </div>
+                  <div style={{ padding: "0 20px 10px", position: "relative" }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "30px", top: "10px" }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input autoFocus value={userSearch} onChange={(e) => setUserSearch(e.target.value)} placeholder="Search by name, email or role" style={{ width: "100%", height: "40px", border: `1px solid ${T.inputBorder}`, borderRadius: "10px", padding: "0 40px 0 40px", fontSize: "14px", color: T.text, fontFamily: T.font, boxSizing: "border-box" }} />
+                    <span style={{ position: "absolute", right: "24px", top: "4px" }}><MicButton size={14} onResult={(t) => setUserSearch(t)} /></span>
+                  </div>
+                  <div style={{ flex: 1, overflowY: "auto" }}>
+                    {list.length === 0 && <div style={{ padding: "24px", fontSize: "14px", color: T.faint, textAlign: "center" }}>No users found</div>}
+                    {list.map((u: any, i: number) => {
+                      const ini = getInitials(u.name);
+                      const disabled = isDisabled(u);
+                      const rc = ROLE_COLORS[u.role] ?? ROLE_COLORS.OPERATOR;
+                      const isSel = assignedTo === u.id;
+                      return (
+                        <div key={u.id} onClick={() => { if (!disabled) { setAssignedTo(u.id); setUserDropOpen(false); setUserSearch(""); clearFieldError("assignedTo"); } }}
+                          style={{ display: "flex", alignItems: "center", gap: "12px", padding: "12px 20px", cursor: disabled ? "not-allowed" : "pointer", borderTop: i > 0 ? `1px solid ${T.rowDivider}` : "none", backgroundColor: isSel ? T.blueTint : "#fff", opacity: disabled ? 0.45 : 1 }}
+                          onMouseEnter={(e) => { if (!disabled && !isSel) (e.currentTarget as HTMLDivElement).style.backgroundColor = "#FAFAF8"; }}
+                          onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.backgroundColor = isSel ? T.blueTint : "#fff"; }}
+                        >
+                          <span style={{ width: "36px", height: "36px", borderRadius: "50%", display: "grid", placeItems: "center", fontSize: "12px", fontWeight: 600, backgroundColor: ini.bg, color: ini.color, flexShrink: 0 }}>{ini.text}</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: "15px", fontWeight: 500, color: T.text, fontFamily: T.font }}>{u.name}</div>
+                            <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{u.email}</div>
+                          </div>
+                          <span style={{ padding: "3px 10px", borderRadius: "99px", fontSize: "11px", fontWeight: 600, backgroundColor: rc.bg, color: rc.color, whiteSpace: "nowrap" }}>{u.role === "ORG_ADMIN" ? "Admin" : u.role === "SUPERVISOR" ? "Supervisor" : u.role === "OPERATOR" ? "Operator" : u.role}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>,
+              document.body,
+            );
+          })()}
+
           {/* Footer */}
-          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", padding: "16px 26px", borderTop: `1px solid ${T.divider}`, backgroundColor: T.footerBg }}>
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", padding: "16px 26px", borderTop: `1px solid ${T.divider}`, backgroundColor: "#FFFFFF", flexShrink: 0 }}>
             <button type="button" onClick={() => { if (validate(true)) doSubmit(true); }} disabled={create.isPending} style={{
               height: "42px", padding: "0 24px", border: `1px solid ${T.inputBorder}`, borderRadius: "8px",
               backgroundColor: "#F5F5F3", fontSize: "14px", fontWeight: 600, color: T.textSec, cursor: "pointer",
@@ -830,6 +941,14 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
           </div>
         </div>
       </div>
+      {showUnsavedDialog && createPortal(
+        <UnsavedDialog
+          onSaveDraft={() => { setShowUnsavedDialog(false); doSubmit(true); }}
+          onDiscard={() => { setShowUnsavedDialog(false); resetForm(); onClose(); }}
+          onKeepEditing={() => setShowUnsavedDialog(false)}
+        />,
+        document.body,
+      )}
     </>
   );
 }
