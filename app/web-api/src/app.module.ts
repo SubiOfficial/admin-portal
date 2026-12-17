@@ -14,6 +14,8 @@ import { DashboardController } from './dashboard/dashboard.controller';
 import { HealthController } from './health/health.controller';
 import { OrgAdminController } from './org-admin/org-admin.controller';
 import { OrgMetadataController } from './org-admin/org-metadata.controller';
+import { EmailService } from './email/email.service';
+import { InvitationController } from './invitations/invitation.controller';
 import { PlatformController } from './platform/platform.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersController } from './users/users.controller';
@@ -31,6 +33,7 @@ import { WorkController } from './work/work.controller';
     OrgMetadataController,
     OrgAdminAttributesController,
     AttributesController,
+    InvitationController,
     PlatformController,
   ],
   providers: [
@@ -41,6 +44,7 @@ import { WorkController } from './work/work.controller';
     AttributeDefinitionsService,
     ItemAttributesService,
     ApiServiceClient,
+    EmailService,
   ],
 })
 export class AppModule {}

@@ -69,3 +69,49 @@ model OrgAttributeSeed {
 
   @@map("org_attribute_seeds")
 }
+
+enum WebInvitationStatus {
+  PENDING
+  SENT
+  ACCEPTED
+  EXPIRED
+  REVOKED
+
+  @@map("InvitationStatus")
+}
+
+model WebInvitation {
+  id              String              @id @default(uuid())
+  orgId           String              @map("org_id")
+  email           String
+  role            String              @default("SUPERVISOR")
+  menuPermissions Json                @default("[]") @map("menu_permissions")
+  tokenHash       String              @map("token_hash")
+  invitedById     String              @map("invited_by_id")
+  invitedByName   String?             @map("invited_by_name")
+  message         String?
+  expiresAt       DateTime            @map("expires_at")
+  status          WebInvitationStatus @default(PENDING)
+  acceptedAt      DateTime?           @map("accepted_at")
+  revokedAt       DateTime?           @map("revoked_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @default(now()) @map("updated_at")
+
+  @@index([orgId, email])
+  @@index([tokenHash])
+  @@index([status])
+  @@map("web_invitations")
+}
+
+model UserMenuPermission {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  orgId     String   @map("org_id")
+  menuKeys  Json     @default("[]") @map("menu_keys")
+  grantedBy String?  @map("granted_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @map("updated_at")
+
+  @@unique([userId, orgId])
+  @@map("user_menu_permissions")
+}

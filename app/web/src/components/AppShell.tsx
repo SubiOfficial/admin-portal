@@ -16,12 +16,13 @@ import {
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Fragment, useState, type ReactNode } from "react";
 import { useConfig } from "@/lib/api/config";
+import { useMyMenuPermissions } from "@/lib/api/invitations";
 import { useOrgMetadata } from "@/lib/api/metadata";
 import { type Role, ROLE_LABEL, primaryRole } from "@/lib/auth/roles";
 import { useSession } from "@/lib/auth/session";
 import { signOut } from "@/lib/auth/sign-out";
 import { useMediaQuery } from "@/lib/media";
-import { navSections } from "@/lib/nav";
+import { navSections, type NavSection } from "@/lib/nav";
 import { Logo } from "./Logo";
 import { NAV_ICONS } from "./NavIcon";
 
@@ -501,7 +502,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
 
   const metadata = useOrgMetadata(session.user.id, session.roles);
-  const sections = navSections(session.roles, config.showUnbuilt, metadata.data);
+  const perms = useMyMenuPermissions();
+  const allSections = navSections(session.roles, config.showUnbuilt, metadata.data);
+  const menuKeys = perms.data?.menuKeys;
+  const sections: NavSection[] = menuKeys
+    ? allSections.map((sec) => ({
+        ...sec,
+        items: sec.items.filter((item) => menuKeys.includes(item.key)),
+      })).filter((sec) => sec.items.length > 0)
+    : allSections;
   const items = sections.flatMap((sec) => sec.items);
   const selected = items.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))?.key ?? "";
   const role = primaryRole(session.roles);

@@ -30,6 +30,7 @@ import { PendingApprovalsPage } from "@/pages/PendingApprovalsPage";
 import { SignedOutPage } from "@/pages/SignedOutPage";
 import { UsersPage } from "@/pages/UsersPage";
 import { BillingPage } from "@/pages/BillingPage";
+import { AcceptInvitationPage } from "@/pages/AcceptInvitationPage";
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -69,6 +70,8 @@ const signInProblemRoute = createRoute({
 const signedOutRoute = createRoute({ getParentRoute: () => rootRoute, path: "/signed-out", component: SignedOutPage });
 
 const noAccessRoute = createRoute({ getParentRoute: () => rootRoute, path: "/no-access", component: NoAccessPage });
+
+const acceptInvitationRoute = createRoute({ getParentRoute: () => rootRoute, path: "/accept-invitation", component: AcceptInvitationPage });
 
 const portalRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -167,6 +170,7 @@ const routeTree = rootRoute.addChildren([
   signInProblemRoute,
   signedOutRoute,
   noAccessRoute,
+  acceptInvitationRoute,
   portalRoute.addChildren([
     dashboardRoute,
     platformRoute,

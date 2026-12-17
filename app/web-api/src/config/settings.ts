@@ -9,6 +9,15 @@ export interface AzureSsoConfig {
   redirectUri: string;
 }
 
+export interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+}
+
 export interface WebApiSettings {
   port: number;
   authMode: AuthMode;
@@ -17,6 +26,9 @@ export interface WebApiSettings {
   apiServiceUrl: string;
   appUrl: string;
   azure: AzureSsoConfig | null;
+  smtp: SmtpConfig | null;
+  graphSenderEmail: string | null;
+  graphClientId: string | null;
 }
 
 export function readSettings(env: NodeJS.ProcessEnv = process.env): WebApiSettings {
@@ -40,6 +52,22 @@ export function readSettings(env: NodeJS.ProcessEnv = process.env): WebApiSettin
       ? { tenantId: azureTenantId, clientId: azureClientId, clientSecret: azureClientSecret || null, redirectUri }
       : null;
 
+  const smtpHost = env.SMTP_HOST?.trim();
+  const smtpUser = env.SMTP_USER?.trim();
+  const smtpPass = env.SMTP_PASS?.trim();
+  const smtpFrom = env.SMTP_FROM?.trim();
+  const smtp: SmtpConfig | null =
+    smtpHost && smtpUser && smtpPass
+      ? {
+          host: smtpHost,
+          port: Number(env.SMTP_PORT ?? 587) || 587,
+          secure: env.SMTP_SECURE === 'true',
+          user: smtpUser,
+          pass: smtpPass,
+          from: smtpFrom || smtpUser,
+        }
+      : null;
+
   return {
     port: Number(env.PORT ?? 3100) || 3100,
     authMode,
@@ -48,6 +76,9 @@ export function readSettings(env: NodeJS.ProcessEnv = process.env): WebApiSettin
     apiServiceUrl: (env.API_SERVICE_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     appUrl,
     azure,
+    smtp,
+    graphSenderEmail: env.GRAPH_SENDER_EMAIL?.trim() || null,
+    graphClientId: env.GRAPH_CLIENT_ID?.trim() || null,
   };
 }
 

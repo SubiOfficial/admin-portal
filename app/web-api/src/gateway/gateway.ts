@@ -12,6 +12,7 @@ export const OWNED_PREFIXES = [
   '/api/v1/org-admin/contacts',
   '/api/v1/org-admin/users',
   '/api/v1/org-admin/billing',
+  '/api/v1/invitations',
   '/api/v1/dashboard',
   '/api/v1/activities',
   '/api/v1/procedures',
