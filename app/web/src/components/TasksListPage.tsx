@@ -297,14 +297,14 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
 
   const counts = useMemo(() => {
     if (serverCounts) {
-      const total = serverCounts.assigned + serverCounts.inReview + serverCounts.completed + serverCounts.drafts + (serverCounts.canceled ?? 0);
+      const total = serverCounts.assigned + serverCounts.inReview + serverCounts.completed + serverCounts.drafts + (serverCounts.cancelled ?? 0);
       return {
         ALL: total,
         ASSIGNED: serverCounts.assigned,
         NEEDS_REVIEW: serverCounts.inReview,
         COMPLETE: serverCounts.completed,
         DRAFT: serverCounts.drafts,
-        CANCELED: serverCounts.canceled ?? 0,
+        CANCELED: serverCounts.cancelled ?? 0,
       };
     }
     const byStatus: Record<string, number> = {};
@@ -330,7 +330,7 @@ export function TasksListPage({ items, isLoading, orgName, hasMore, isFetchingMo
 
   const nonCancelledItems = useMemo(() => items.filter((t) => t.status !== "CANCELLED"), [items]);
   const assignedCount = serverCounts?.assigned ?? counts.ASSIGNED ?? 0;
-  const inReviewCount = serverCounts?.inReview ?? counts.IN_REVIEW ?? 0;
+  const inReviewCount = serverCounts?.inReview ?? (counts as Record<string, number>).NEEDS_REVIEW ?? 0;
   const completeCount = serverCounts?.completed ?? counts.COMPLETE ?? 0;
   const [now] = useState(() => Date.now());
   const overdueCount = items.filter((t) => ["OPEN", "IN_PROGRESS", "REDO_REQUIRED"].includes(t.status) && t.dueDate && new Date(t.dueDate).getTime() < now).length;

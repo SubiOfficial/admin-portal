@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dropdown, Option, Label, tokens } from "@fluentui/react-components";
+import { Dropdown, Option, Label } from "@fluentui/react-components";
 import { API_PREFIX, getAuthMode, writeDevRole } from "@/lib/api/client";
 import { PORTAL_ROLES, ROLE_LABEL, type Role } from "@/lib/auth/roles";
 

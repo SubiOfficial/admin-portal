@@ -1,9 +1,7 @@
 import { useState } from "react";
 import {
   Text,
-  Spinner,
   Button,
-  Badge,
   Input,
   Dialog,
   DialogSurface,
@@ -72,7 +70,6 @@ function SkeletonRow({ columns }: { columns: number }) {
 
 function InvoiceDetailDrawer({ invoice, open, onClose }: { invoice: Invoice | null; open: boolean; onClose: () => void }) {
   if (!invoice) return null;
-  const ss = STATUS_STYLE[invoice.status] ?? STATUS_STYLE.draft;
 
   return (
     <Dialog open={open} onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
@@ -194,7 +191,6 @@ function InvoiceDetailDrawer({ invoice, open, onClose }: { invoice: Invoice | nu
 }
 
 function InvoiceCard({ invoice, onView, onPay }: { invoice: Invoice; onView: () => void; onPay: () => void }) {
-  const ss = STATUS_STYLE[invoice.status] ?? STATUS_STYLE.draft;
   const payable = invoice.status === "open" || invoice.status === "past_due";
   return (
     <div style={{ padding: "16px 18px", borderRadius: 14, backgroundColor: "#fff", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -232,7 +228,7 @@ function InvoiceCard({ invoice, onView, onPay }: { invoice: Invoice; onView: () 
 
 export function InvoicesTab() {
   const wide = useMediaQuery("(min-width: 768px)");
-  const [filters, setFilters] = useState<InvoiceFilters>({});
+  const [filters] = useState<InvoiceFilters>({});
   const [search, setSearch] = useState("");
   const [selectedStatuses, setSelectedStatuses] = useState<InvoiceStatus[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);

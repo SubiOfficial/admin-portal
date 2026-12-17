@@ -3,7 +3,7 @@ import type {
   BillingDetails,
   BillingEvent,
   BillingSummary,
-  BillingTab,
+
   CancelRequest,
   CouponValidation,
   DailyUsagePoint,

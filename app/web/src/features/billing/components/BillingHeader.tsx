@@ -1,6 +1,5 @@
-import { Text, Spinner } from "@fluentui/react-components";
+import { Text } from "@fluentui/react-components";
 import type { BillingSummary, BillingStatus } from "../domain/types";
-import { formatBillingDate, daysUntil } from "../hooks/useBillingFormat";
 
 const T = {
   text: "#1A1D23", textMuted: "#6B6F78",

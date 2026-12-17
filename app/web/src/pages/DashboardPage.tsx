@@ -12,7 +12,7 @@ import {
   ArrowClockwise24Regular,
 } from "@fluentui/react-icons";
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/client";
 import { useDashboardHome, useDashboardSummary } from "@/lib/api/dashboard";
 import { useDraftList, useActivityCounts, useTaskList, useMyAssignedTasks } from "@/lib/api/work";
@@ -388,7 +388,7 @@ function MobileStyleSections({ session, navigate }: { session: ReturnType<typeof
   );
 }
 
-function KpiTile({ label, value, sub, accentKey, sparkData, wide, dashed: isDashed, href, extraClass }: {
+function KpiTile({ label, value, accentKey, wide, dashed: isDashed, href, extraClass }: {
   label: string; value: number | undefined; sub?: string; accentKey: string;
   sparkData?: number[]; wide?: boolean; dashed?: boolean; href?: string; extraClass?: string;
 }) {
@@ -627,38 +627,6 @@ function CompletionGauge({ completed, total, target = 90 }: { completed: number;
   );
 }
 
-function ModuleProgressBars({ kpis }: { kpis: { procedures: number; routines: number; inspections: number; bda: number; audits: number; guides: number } }) {
-  const items = useMemo(() => {
-    const raw = [
-      { label: "Procedures", value: kpis.procedures, color: T.blue },
-      { label: "Routines", value: kpis.routines, color: T.green },
-      { label: "Inspections", value: kpis.inspections, color: T.teal },
-      { label: "BDAs", value: kpis.bda, color: T.orange },
-      { label: "Audits", value: kpis.audits, color: T.purple },
-      { label: "Guides", value: kpis.guides, color: T.amber },
-    ];
-    return raw.sort((a, b) => b.value - a.value);
-  }, [kpis]);
-  const max = Math.max(...items.map(i => i.value), 1);
-  const total = items.reduce((s, i) => s + i.value, 0);
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-      {items.map(item => (
-        <div key={item.label} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <Text style={{ width: "80px", fontSize: "12px", color: T.textSec, fontFamily: T.font, flexShrink: 0 }}>{item.label}</Text>
-          <div style={{ flex: 1, height: "18px", backgroundColor: T.dividerLight, borderRadius: "4px", overflow: "hidden", position: "relative" }}>
-            <div style={{ height: "100%", width: `${(item.value / max) * 100}%`, backgroundColor: item.color, borderRadius: "4px", transition: "width 400ms ease-out" }} />
-          </div>
-          <Text style={{ width: "36px", textAlign: "right", fontSize: "13px", fontWeight: 600, color: T.text, fontFamily: T.mono }}>{item.value}</Text>
-          <Text style={{ width: "36px", textAlign: "right", fontSize: "11px", color: T.textMuted, fontFamily: T.mono }}>
-            {total > 0 ? `${Math.round((item.value / total) * 100)}%` : "–"}
-          </Text>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function ErrorPanel({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const forbidden = error instanceof ApiError && error.status === 403;
@@ -971,7 +939,6 @@ function TenantDashboard() {
           {(() => {
             const ov = home.data?.activityOverview;
             if (!ov || ov.scheduled === 0) return <div />;
-            const pct = (v: number) => ov.scheduled > 0 ? Math.round((v / ov.scheduled) * 100) : 0;
             return (
               <div className={s.card}>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>

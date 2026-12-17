@@ -1,4 +1,3 @@
-import { Text } from "@fluentui/react-components";
 import type { BillingTab } from "../domain/types";
 
 const T = {

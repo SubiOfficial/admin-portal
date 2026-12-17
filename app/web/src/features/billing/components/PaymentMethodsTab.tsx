@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Text, Spinner, Button, Badge, Dialog, DialogSurface, DialogBody, DialogContent, DialogActions, DialogTitle } from "@fluentui/react-components";
+import { Text, Button, Badge, Dialog, DialogSurface, DialogBody, DialogContent, DialogActions, DialogTitle } from "@fluentui/react-components";
 import { usePaymentMethods, useSetDefaultPaymentMethod, useRemovePaymentMethod } from "../api/queries";
 import type { PaymentMethod } from "../domain/types";
 
@@ -100,7 +100,7 @@ export function PaymentMethodsTab() {
   const [removeTarget, setRemoveTarget] = useState<PaymentMethod | null>(null);
   const [removeConfirmText, setRemoveConfirmText] = useState("");
 
-  const canRemove = (pm: PaymentMethod) => {
+  const canRemove = (_pm: PaymentMethod) => {
     if (!methods) return false;
     if (methods.length <= 1) return false;
     return true;

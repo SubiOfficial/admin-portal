@@ -1,4 +1,4 @@
-import { Text, makeStyles, tokens, Spinner, Input, Badge } from "@fluentui/react-components";
+import { Text, makeStyles, Spinner, Input } from "@fluentui/react-components";
 import { Search24Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { useOrgUsers, useUserStats } from "@/lib/api/org-admin";

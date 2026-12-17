@@ -1,8 +1,7 @@
-import { Text, Spinner, Button, Badge } from "@fluentui/react-components";
-import { useState, useMemo } from "react";
+import { Text, Button } from "@fluentui/react-components";
+import { useState } from "react";
 import { useBillingEvents } from "../api/queries";
 import { formatBillingDate } from "../hooks/useBillingFormat";
-import type { BillingEventType } from "../domain/types";
 
 const T = {
   text: "#1A1D23", textSec: "#3A3F4A", textMuted: "#6B6F78", textFaint: "#8A8E96",

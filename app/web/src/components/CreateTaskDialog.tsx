@@ -36,7 +36,7 @@ function MicButton({ onResult, size = 18 }: { onResult: (text: string) => void; 
 
 interface AssignableUser { id: string; name: string; role: string; email: string }
 interface AssetOption { id: string; name: string; tagId?: string; type: string; parentId?: string }
-interface ItemOption { id: string; title: string; status: string; category?: string; assetId?: string }
+interface ItemOption { id: string; title: string; status: string; category?: string; assetId?: string; updatedAt?: string }
 
 const T = {
   bg: "#FFFFFF", footerBg: "#FAFAF8", divider: "#EFEEEA", rowDivider: "#F1F0EC",
@@ -112,25 +112,6 @@ function UnsavedDialog({ onSaveDraft, onDiscard, onKeepEditing }: { onSaveDraft:
 
 const SELECTABLE = new Set(["ASSET", "SUBASSET"]);
 const HIERARCHY = new Set(["PLANT", "FLOOR", "AREA", "LINE", "CLASSIFICATION"]);
-
-const DEPTH_ICONS: Array<{ color: string; bg: string; paths: string[] }> = [
-  { color: "#6B7280", bg: "#F3F4F6", paths: [
-    "M3 21h18", "M5 21V7l8-4v18", "M19 21V11l-6-4",
-    "M9 9v.01", "M9 12v.01", "M9 15v.01", "M15 15v.01", "M15 12v.01",
-  ] },
-  { color: "#6B7280", bg: "#F3F4F6", paths: [
-    "M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5",
-  ] },
-  { color: "#6B7280", bg: "#F3F4F6", paths: [
-    "M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5",
-  ] },
-  { color: "#6B7280", bg: "#F3F4F6", paths: [
-    "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
-  ] },
-  { color: "#6B7280", bg: "#F3F4F6", paths: [
-    "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
-  ] },
-];
 
 const CLASSIFICATION_BY_DEPTH: Array<{ color: string; bg: string; svg: React.ReactNode }> = [
   { color: "#6B7280", bg: "#F3F4F6", svg: <><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M15 15v.01M15 12v.01"/></> },
@@ -727,7 +708,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: "15px", fontWeight: 600, color: T.text, fontFamily: T.font }}>{p.title}</div>
                                 <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font, marginTop: "3px" }}>{p.category ? `${p.category} · ` : ""}{assetName}</div>
-                                <div style={{ fontSize: "11px", color: T.faint, fontFamily: T.font, marginTop: "2px" }}>Created {new Date(p.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div>
+                                {p.updatedAt && <div style={{ fontSize: "11px", color: T.faint, fontFamily: T.font, marginTop: "2px" }}>Created {new Date(p.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div>}
                               </div>
                               {isAdded ? (
                                 <button type="button" onClick={() => setSelectedItems((prev) => prev.filter((id) => id !== p.id))} style={{ width: "36px", height: "36px", border: "1.5px solid #FECACA", backgroundColor: "#FEF2F2", borderRadius: "10px", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0, marginTop: "4px" }} aria-label="Remove">
@@ -824,12 +805,6 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
             {/* Block 3: Assigned To */}
             {(() => {
               const selectedUser = (users.data ?? []).find((u) => u.id === assignedTo);
-              const isDisabled = (u: AssignableUser) => u.role === "ORG_ADMIN" || u.id === currentUserId;
-              const filteredUsers = (users.data ?? []).filter((u) => {
-                if (!userSearch) return true;
-                const q = userSearch.toLowerCase();
-                return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q);
-              });
               return (
                 <div style={{ border: `1px solid ${T.border}`, borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "14px" }} onClick={(e) => e.stopPropagation()}>
                   <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>Assign to <span style={{ color: T.red }}>*</span></div>

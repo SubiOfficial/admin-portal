@@ -1,4 +1,4 @@
-import { Text, Spinner, Button, Badge } from "@fluentui/react-components";
+import { Text, Spinner, Button } from "@fluentui/react-components";
 import { useState, useMemo } from "react";
 import { useUsage, useDailyUsage } from "../api/queries";
 import { formatMoney } from "../hooks/useBillingFormat";
