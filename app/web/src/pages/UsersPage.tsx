@@ -1,7 +1,7 @@
 import { Text, makeStyles, Spinner } from "@fluentui/react-components";
 import { useState, useMemo } from "react";
 import { useOrgUsers, useUserStats } from "@/lib/api/org-admin";
-import { useInvitations, useResendInvitation, useRevokeInvitation } from "@/lib/api/invitations";
+import { useInvitations } from "@/lib/api/invitations";
 import { useSession } from "@/lib/auth/session";
 import { InviteUserModal } from "@/components/InviteUserModal";
 
@@ -68,8 +68,6 @@ export function UsersPage() {
   const users = useOrgUsers(session.user.id);
   const stats = useUserStats(session.user.id);
   const invitations = useInvitations();
-  const resend = useResendInvitation();
-  const revoke = useRevokeInvitation();
 
   const [pageTab, setPageTab] = useState<PageTab>("users");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
