@@ -40,8 +40,8 @@ const ICON_COLORS: Record<string, string> = {
 const SIDEBAR_EXPANDED = 240;
 
 const useStyles = makeStyles({
-  root: { display: "flex", minHeight: "100dvh", backgroundColor: "#F5F6F8" },
-  main: { flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column" },
+  root: { display: "flex", height: "100dvh", maxHeight: "100dvh", backgroundColor: "#F5F6F8", overflow: "hidden" },
+  main: { flexGrow: 1, minWidth: 0, display: "flex", flexDirection: "column", height: "100dvh", maxHeight: "100dvh", overflow: "hidden" },
   header: {
     position: "sticky",
     top: 0,
@@ -185,6 +185,8 @@ interface SidebarProps {
   collapsedSections: Set<string>;
   onToggleSection: (id: string) => void;
   onNavigate: (href: string) => void;
+  session: ReturnType<typeof useSession>;
+  role: Role | null;
 }
 
 const SECTION_ICONS: Record<string, { icon: React.ReactNode; color: string; bg: string }> = {
@@ -248,17 +250,55 @@ function NavItemButton({ item, selected, onNavigate }: {
   );
 }
 
-function Sidebar({ sections, selected, collapsedSections, onToggleSection, onNavigate }: SidebarProps) {
+function Sidebar({ sections, selected, collapsedSections, onToggleSection, onNavigate, session, role }: SidebarProps) {
   return (
     <nav
       aria-label="Portal"
-      style={{
-        width: SIDEBAR_EXPANDED, minWidth: SIDEBAR_EXPANDED, height: "100dvh", position: "sticky", top: 0,
-        display: "flex", flexDirection: "column",
-        backgroundColor: "#FFFFFF", borderRight: "1px solid #E8EBF0",
-        overflow: "hidden", flexShrink: 0,
-      }}
+      className="aiq-sidebar"
     >
+      <style>{`
+        html, body, #root { height: 100dvh !important; max-height: 100dvh !important; overflow: hidden !important; }
+        .aiq-sidebar {
+          width: ${SIDEBAR_EXPANDED}px !important;
+          min-width: ${SIDEBAR_EXPANDED}px !important;
+          height: 100dvh !important;
+          display: flex !important;
+          flex-direction: column !important;
+          background-color: #FFFFFF !important;
+          border-right: 1px solid #E8EBF0 !important;
+          flex-shrink: 0 !important;
+          overflow: hidden !important;
+        }
+        .aiq-sidebar-nav {
+          flex: 1 1 0% !important;
+          min-height: 0 !important;
+          overflow-y: scroll !important;
+          overflow-x: hidden !important;
+          padding: 12px !important;
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 4px !important;
+          -webkit-overflow-scrolling: touch;
+        }
+        .aiq-sidebar-nav::-webkit-scrollbar {
+          width: 6px;
+        }
+        .aiq-sidebar-nav::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .aiq-sidebar-nav::-webkit-scrollbar-thumb {
+          background-color: #c4c7cc;
+          border-radius: 3px;
+        }
+        .aiq-sidebar-nav::-webkit-scrollbar-thumb:hover {
+          background-color: #9CA3AF;
+        }
+        .aiq-sidebar-user {
+          flex-shrink: 0 !important;
+          padding: 12px !important;
+          border-top: 1px solid #F0F0ED !important;
+        }
+      `}</style>
       {/* Logo */}
       <div style={{
         display: "flex", alignItems: "center", justifyContent: "center",
@@ -271,12 +311,7 @@ function Sidebar({ sections, selected, collapsedSections, onToggleSection, onNav
       </div>
 
       {/* Nav */}
-      <div style={{
-        flex: 1, overflowY: "auto", overflowX: "hidden",
-        padding: "12px 12px",
-        display: "flex", flexDirection: "column", gap: "4px",
-        scrollbarWidth: "thin", scrollbarColor: "#D1D5DB transparent",
-      }}>
+      <div className="aiq-sidebar-nav">
         {sections.map((section) => {
           const isCollapsed = section.title ? collapsedSections.has(section.id) : false;
           const hasActiveItem = section.items.some((i) => i.key === selected);
@@ -403,6 +438,66 @@ function Sidebar({ sections, selected, collapsedSections, onToggleSection, onNav
           );
         })}
       </div>
+
+      {/* User chip at bottom */}
+      {(() => {
+        const rc = ROLE_COLORS[role ?? "OPERATOR"] ?? ROLE_COLORS.OPERATOR;
+        return (
+          <div className="aiq-sidebar-user">
+            <Popover withArrow positioning="above-end">
+              <PopoverTrigger>
+                <div role="button" tabIndex={0} style={{
+                  display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px",
+                  borderRadius: "10px", cursor: "pointer", transition: "background-color 120ms",
+                  width: "100%", border: "none", backgroundColor: "transparent",
+                  fontFamily: "'IBM Plex Sans', -apple-system, sans-serif",
+                }}
+                  onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "#F5F6F8"; }}
+                  onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.backgroundColor = "transparent"; }}
+                >
+                  <Avatar name={session.user.displayName} size={28} color="colorful" />
+                  <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "6px" }}>
+                    <span style={{ fontSize: "13px", fontWeight: 600, color: "#1A1D23", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {session.user.displayName.split(" ")[0]}
+                    </span>
+                    {role && (
+                      <span style={{ padding: "1px 8px", borderRadius: "99px", fontSize: "10px", fontWeight: 600, backgroundColor: rc.bg, color: rc.color, whiteSpace: "nowrap" }}>
+                        {ROLE_LABEL[role]}
+                      </span>
+                    )}
+                  </div>
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ flexShrink: 0 }}><path d="M3 4.5l3 3 3-3" stroke="#9CA3AF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </div>
+              </PopoverTrigger>
+              <PopoverSurface style={{ padding: "12px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px", minWidth: "200px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "4px 0" }}>
+                    <Avatar name={session.user.displayName} size={36} color="colorful" />
+                    <div>
+                      <div style={{ fontSize: "14px", fontWeight: 600, color: "#111827" }}>{session.user.displayName}</div>
+                      {role && <span style={{ padding: "1px 8px", borderRadius: "99px", fontSize: "10px", fontWeight: 600, backgroundColor: rc.bg, color: rc.color }}>{ROLE_LABEL[role]}</span>}
+                    </div>
+                  </div>
+                  <div style={{ height: "1px", backgroundColor: "#F3F4F6" }} />
+                  <button
+                    onClick={() => void signOut()}
+                    style={{
+                      width: "100%", height: 40, display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                      backgroundColor: "#FFFFFF", border: "1.5px solid #E5E7EB", borderRadius: 10,
+                      fontSize: 13, fontWeight: 600, color: "#B42335", cursor: "pointer", fontFamily: "inherit",
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#FEF2F2"; e.currentTarget.style.borderColor = "#FECACA"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "#FFFFFF"; e.currentTarget.style.borderColor = "#E5E7EB"; }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B42335" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    Sign Out
+                  </button>
+                </div>
+              </PopoverSurface>
+            </Popover>
+          </div>
+        );
+      })()}
     </nav>
   );
 }
@@ -537,6 +632,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           collapsedSections={collapsedSections}
           onToggleSection={handleToggleSection}
           onNavigate={handleNavigate}
+          session={session}
+          role={role}
         />
       ) : (
         <MobileDrawer
@@ -567,7 +664,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Text>
           <UserMenu session={session} role={role} />
         </header>
-        <main className={s.content}>{children}</main>
+        <div style={{ flex: 1, overflowY: "auto" }}>
+          <main className={s.content}>{children}</main>
+        </div>
       </div>
     </div>
   );
