@@ -38,7 +38,6 @@ export interface NavItem {
 // platform rows. Every row that shows a customer's data lists tenant roles only; the Org Admin is
 // the admin inside an organisation. nav.test.ts fails if SUPER_ADMIN is added to a tenant row.
 const ORG_ADMIN_ONLY: readonly Role[] = ["ORG_ADMIN"];
-const APPROVERS: readonly Role[] = ["ORG_ADMIN", "MANAGER", "SUPERVISOR"];
 const ALL_TENANT: readonly Role[] = ["ORG_ADMIN", "MANAGER", "SUPERVISOR", "EXPERT"];
 const PLATFORM: readonly Role[] = ["SUPER_ADMIN"];
 

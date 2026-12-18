@@ -373,8 +373,6 @@ export function UsersPage() {
           ) : filteredInvitations.map((inv) => {
             const si = INV_STATUS_STYLE[inv.status] ?? INV_STATUS_STYLE.PENDING;
             const menuPerms = (inv.menuPermissions as string[]) ?? [];
-            const canResend = inv.status === "SENT" || inv.status === "PENDING" || inv.status === "EXPIRED";
-            const canRevoke = inv.status === "SENT" || inv.status === "PENDING";
             return (
               <div key={inv.id} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1.2fr 1.2fr 1fr 0.8fr", padding: "12px 20px", borderBottom: `1px solid ${T.divider}`, alignItems: "center", fontSize: "13px", fontFamily: T.font }}>
                 <div style={{ color: T.text, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{inv.email}</div>
