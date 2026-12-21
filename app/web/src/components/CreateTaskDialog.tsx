@@ -660,7 +660,15 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                               });
                             }
                           }}
-                          style={{ display: "flex", alignItems: "center", gap: "10px", padding: "12px 14px", borderTop: idx > 0 ? `1px solid ${T.divider}` : "none", backgroundColor: isDragging ? "#F5F6F8" : T.bg, cursor: "default", transition: "background-color 100ms" }}
+                          style={{
+                            display: "flex", alignItems: "center", gap: "10px", padding: "12px 14px",
+                            borderTop: idx > 0 ? `1px solid ${T.divider}` : "none",
+                            backgroundColor: isDragging ? "transparent" : T.bg,
+                            boxShadow: "none",
+                            opacity: isDragging ? 0.4 : 1,
+                            cursor: "default",
+                            transition: "background-color 150ms, opacity 150ms",
+                          }}
                         >
                           {/* Drag handle */}
                           <div
