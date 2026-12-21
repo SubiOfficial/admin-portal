@@ -65,9 +65,10 @@ export class WebAuthController {
   }
 
   private get frontendUrl(): string {
-    const port = this.settings.port;
-    if (port === 4000) return 'http://localhost:5173';
-    return `http://localhost:${port}`;
+    if (this.settings.appEnv === 'local' || this.settings.appEnv === 'dev') {
+      return this.settings.port === 4000 ? 'http://localhost:5173' : `http://localhost:${this.settings.port}`;
+    }
+    return this.settings.appUrl;
   }
 
   @Public()
