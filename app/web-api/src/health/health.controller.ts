@@ -16,8 +16,8 @@ export class HealthController {
   @Get('health')
   async health(@Res({ passthrough: true }) res: Response) {
     const [web, core] = await Promise.all([
-      ping(() => this.web.$queryRawUnsafe('SELECT 1')),
-      ping(() => this.core.$queryRawUnsafe('SELECT 1')),
+      ping('web', () => this.web.$queryRawUnsafe('SELECT 1')),
+      ping('core', () => this.core.$queryRawUnsafe('SELECT 1')),
     ]);
     const ok = web === 'ok' && core === 'ok';
     if (!ok) res.status(503);
@@ -25,11 +25,12 @@ export class HealthController {
   }
 }
 
-async function ping(query: () => Promise<unknown>): Promise<'ok' | 'error'> {
+async function ping(label: string, query: () => Promise<unknown>): Promise<string> {
   try {
     await query();
     return 'ok';
-  } catch {
-    return 'error';
+  } catch (e: any) {
+    console.error(`[health] ${label} failed:`, e.message);
+    return `error: ${e.message}`;
   }
 }
