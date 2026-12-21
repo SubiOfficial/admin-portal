@@ -861,7 +861,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
               const selectedUser = (users.data ?? []).find((u) => u.id === assignedTo);
               return (
                 <div style={{ border: `1px solid ${T.border}`, borderRadius: "12px", padding: "18px", display: "flex", flexDirection: "column", gap: "14px" }} onClick={(e) => e.stopPropagation()}>
-                  <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>Assign to <span style={{ color: T.red }}>*</span></div>
+                  <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>Assigned to <span style={{ color: T.red }}>*</span></div>
                   <div>
                     <div style={{ position: "relative" }}>
                       {selectedUser && !userDropOpen ? (
