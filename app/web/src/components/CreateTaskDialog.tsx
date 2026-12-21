@@ -316,6 +316,8 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
   const [userSearch, setUserSearch] = useState("");
   const [userDropOpen, setUserDropOpen] = useState(false);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+  const dragIdxRef = useRef<number | null>(null);
+  const [dragActive, setDragActive] = useState<number | null>(null);
 
   const users = useQuery({ queryKey: ["assignable-users"], queryFn: () => apiFetch<AssignableUser[]>("/activities/assignable-users"), enabled: open });
   const assets = useQuery({ queryKey: ["assets-for-task"], queryFn: () => apiFetch<AssetOption[]>("/activities/assets"), enabled: open });
@@ -634,31 +636,66 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                 })}
               </div>
 
-              {/* Selected items display */}
-              {/* Selected items display */}
+              {/* Selected items display — drag to reorder */}
               {selectedItems.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: "0", marginTop: "4px", border: `1px solid ${T.border}`, borderRadius: "10px", overflow: "hidden" }}>
-                  {selectedItems.map((id, idx) => {
-                    const item = itemMap.get(id);
-                    return (
-                      <div key={id} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "12px 14px", borderTop: idx > 0 ? `1px solid ${T.divider}` : "none", backgroundColor: T.bg }}>
-                        {/* Drag handle */}
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0, cursor: "grab" }}>
-                          <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
-                        </svg>
-                        {/* Number */}
-                        <span style={{ fontSize: "12px", fontWeight: 600, color: T.faint, fontFamily: T.font, flexShrink: 0, width: "16px", textAlign: "center" }}>{idx + 1}</span>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: T.font }}>{item?.title ?? id}</div>
-                          <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{item?.category ? `${item.category} · ` : ""}{item?.stepCount ? `${item.stepCount} steps` : currentType.label}</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0", marginTop: "4px", border: `1px solid ${T.border}`, borderRadius: "10px", overflow: "hidden" }}>
+                    {selectedItems.map((id, idx) => {
+                      const item = itemMap.get(id);
+                      const assetObj = item?.assetId ? assetMap.get(item.assetId) : selectedAssetObj;
+                      const isDragging = dragActive === idx;
+                      return (
+                        <div
+                          key={id}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (dragIdxRef.current !== null && dragIdxRef.current !== idx) {
+                              const from = dragIdxRef.current;
+                              dragIdxRef.current = idx;
+                              setDragActive(idx);
+                              setSelectedItems((prev) => {
+                                const n = [...prev];
+                                const dragged = n.splice(from, 1)[0];
+                                n.splice(idx, 0, dragged);
+                                return n;
+                              });
+                            }
+                          }}
+                          style={{ display: "flex", alignItems: "center", gap: "10px", padding: "12px 14px", borderTop: idx > 0 ? `1px solid ${T.divider}` : "none", backgroundColor: isDragging ? "#F5F6F8" : T.bg, cursor: "default", transition: "background-color 100ms" }}
+                        >
+                          {/* Drag handle */}
+                          <div
+                            draggable
+                            onDragStart={(e) => {
+                              dragIdxRef.current = idx;
+                              setDragActive(idx);
+                              e.dataTransfer.effectAllowed = "move";
+                              const img = new Image(); img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+                              e.dataTransfer.setDragImage(img, 0, 0);
+                            }}
+                            onDragEnd={() => { dragIdxRef.current = null; setDragActive(null); }}
+                            style={{ flexShrink: 0, cursor: "grab", padding: "4px 2px", touchAction: "none" }}
+                          >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="2" strokeLinecap="round">
+                              <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+                            </svg>
+                          </div>
+                          {/* Number badge */}
+                          <span style={{ fontSize: "11px", fontWeight: 600, color: T.faint, fontFamily: T.font, flexShrink: 0, width: "20px", height: "20px", borderRadius: "50%", border: `1px solid ${T.border}`, display: "grid", placeItems: "center" }}>{idx + 1}</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font }}>{item?.title ?? id}</div>
+                            <div style={{ fontSize: "12px", color: T.muted, fontFamily: T.font, marginTop: "2px" }}>{assetObj?.name ?? selectedAssetObj?.name ?? ""}</div>
+                            <div style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "11px", color: T.faint, fontFamily: T.font, marginTop: "2px" }}>
+                              {item?.category && <><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="2" strokeLinecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>{item.category}</span><span>·</span></>}
+                              {item?.stepCount ? <span>{item.stepCount} steps</span> : <span>{currentType.label}</span>}
+                            </div>
+                          </div>
+                          <button type="button" onClick={() => setSelectedItems((prev) => prev.filter((x) => x !== id))} style={{ width: "24px", height: "24px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "grid", placeItems: "center", padding: 0, flexShrink: 0 }} aria-label="Remove">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                          </button>
                         </div>
-                        <button type="button" onClick={() => setSelectedItems((prev) => prev.filter((x) => x !== id))} style={{ width: "24px", height: "24px", border: "none", backgroundColor: "transparent", cursor: "pointer", display: "grid", placeItems: "center", padding: 0, flexShrink: 0 }} aria-label="Remove">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
               )}
 
               {/* Default message when no items and picker not open */}
