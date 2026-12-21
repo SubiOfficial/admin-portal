@@ -511,11 +511,17 @@ export class WorkController {
   async proceduresForTask(@Req() req: Request) {
     const { orgId } = req.auth!;
     const procs = await this.core.$queryRaw<any[]>`
-      SELECT id, title, status::text, category::text, assigned_asset_id
-      FROM procedures WHERE org_id = ${orgId} AND status::text = 'PUBLISHED' AND archived_at IS NULL
-      ORDER BY title
+      SELECT p.id, p.title, p.status::text, p.category::text, p.assigned_asset_id, p.version, p.created_at,
+             (SELECT COUNT(*)::int FROM procedure_steps ps WHERE ps.procedure_id = p.id) AS step_count
+      FROM procedures p WHERE p.org_id = ${orgId} AND p.status::text = 'PUBLISHED' AND p.archived_at IS NULL
+      ORDER BY p.title
     `;
-    return procs.map((p) => ({ id: p.id, title: p.title, status: p.status, category: p.category, assetId: p.assigned_asset_id }));
+    return procs.map((p) => ({
+      id: p.id, title: p.title, status: p.status, category: p.category,
+      assetId: p.assigned_asset_id, version: p.version,
+      stepCount: p.step_count ?? 0,
+      updatedAt: p.created_at?.toISOString() ?? null,
+    }));
   }
 
   @Get('activities/drafts')
