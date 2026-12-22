@@ -195,34 +195,54 @@ export function PendingApprovalsPage() {
             INSPECTION: KIND_CONFIG.inspection, FLIX: KIND_CONFIG.flix,
           };
           const displayCfg = (item.activityType && actTypeCfg[item.activityType]) ? actTypeCfg[item.activityType] : kindCfg;
-          const due = item.dueDate ? new Date(item.dueDate) : null;
-          const overdue = due && due.getTime() < now;
+          const waitDate = item.createdAt ?? item.updatedAt;
+          const waitDays = waitDate ? Math.max(0, Math.floor((now - new Date(waitDate).getTime()) / 86400000)) : 0;
+          const submittedDate = waitDate ? new Date(waitDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+          const kindLabel = item.kind === "activity" ? (item.activityType === "BDA" ? "BDA" : item.activityType === "ROUTINE" ? "Routine" : "Task") : displayCfg.label;
+          const kindColor = item.kind === "activity" ? (item.activityType === "BDA" ? T.red : item.activityType === "ROUTINE" ? T.purple : T.blue) : displayCfg.color;
           return (
-            <div key={`${item.kind}-${item.id}`} className={s.row}
+            <div key={`${item.kind}-${item.id}`}
               onClick={() => navigate({ to: rowRoute(item) as never })}
-              style={{ borderTop: i > 0 ? `1px solid ${T.dividerLight}` : "none" }}>
-              <div style={{ width: "40px", height: "40px", borderRadius: "10px", backgroundColor: displayCfg.bg, display: "grid", placeItems: "center", flexShrink: 0 }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={displayCfg.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={displayCfg.icon}/></svg>
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: "15px", fontWeight: 500, color: T.text, fontFamily: T.font, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.title}</Text>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginTop: "4px" }}>
-                  {item.assetFullPath && <Text style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{item.assetFullPath}</Text>}
-                  {item.assignedToName && (
-                    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="1.8" strokeLinecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
-                      <Text style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{item.assignedToName}</Text>
-                    </div>
-                  )}
+              style={{
+                display: "flex", gap: "0", padding: "0", cursor: "pointer",
+                borderTop: i > 0 ? `1px solid ${T.dividerLight}` : "none",
+                transition: "background-color 150ms",
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = T.greyTint; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = ""; }}>
+              {/* Left: icon + waiting days */}
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "16px 14px", minWidth: "70px", borderRight: `1px solid ${T.dividerLight}` }}>
+                <div style={{ width: "36px", height: "36px", borderRadius: "8px", backgroundColor: displayCfg.bg, display: "grid", placeItems: "center", marginBottom: "6px" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={displayCfg.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={displayCfg.icon}/></svg>
                 </div>
+                <span style={{ fontSize: "16px", fontWeight: 700, color: T.red, lineHeight: 1, fontFamily: T.font }}>{waitDays}d</span>
+                <span style={{ fontSize: "9px", fontWeight: 700, color: T.red, letterSpacing: "0.5px", textTransform: "uppercase", fontFamily: T.font }}>WAITING</span>
               </div>
-              <div style={{ textAlign: "right", flexShrink: 0, minWidth: "90px" }}>
-                {due && <Text style={{ fontSize: "13px", color: overdue ? T.red : T.text, fontWeight: overdue ? 600 : 400, fontFamily: T.font, display: "block" }}>{fmtDate(item.dueDate)}</Text>}
-                {overdue && <Text style={{ fontSize: "11px", color: T.red, fontFamily: T.font }}>Overdue</Text>}
-                {item.createdAt && !due && <Text style={{ fontSize: "13px", color: T.muted, fontFamily: T.font }}>{fmtDate(item.createdAt)}</Text>}
+              {/* Right: content */}
+              <div style={{ flex: 1, padding: "14px 16px", display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
+                <Text style={{ fontSize: "15px", fontWeight: 600, color: T.text, fontFamily: T.font, lineHeight: 1.3 }}>{item.title}</Text>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: kindColor, fontFamily: T.font }}>{kindLabel}</span>
+                  {item.assetFullPath && <>
+                    <span style={{ color: T.faint, fontSize: "12px" }}>·</span>
+                    <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{item.assetFullPath}</span>
+                  </>}
+                </div>
+                {item.assignedToName && (
+                  <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>Submitted by {item.assignedToName} · {submittedDate}</span>
+                )}
+                {item.kind === "activity" && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "2px" }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.amber} strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>In Review</span>
+                  </div>
+                )}
+                {item.kind === "procedure" && (
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "2px" }}>
+                    <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>+ New</span>
+                  </div>
+                )}
               </div>
-              <Badge appearance="outline" size="small" style={{ borderColor: `${displayCfg.color}40`, color: displayCfg.color, fontFamily: T.font }}>{displayCfg.label}</Badge>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0 }}><path d="M9 18l6-6-6-6"/></svg>
             </div>
           );
         })}
