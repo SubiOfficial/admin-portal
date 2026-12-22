@@ -754,6 +754,7 @@ export class WorkController {
     @Req() req: Request,
     @Query('page') pageStr?: string,
     @Query('limit') limitStr?: string,
+    @Query('kind') kindFilter?: string,
     @Query('type') typeFilter?: string,
     @Query('sort') sort?: string,
     @Query('search') search?: string,
@@ -762,53 +763,185 @@ export class WorkController {
     const page = Math.max(Number(pageStr) || 1, 1);
     const limit = Math.min(Math.max(Number(limitStr) || 50, 1), 100);
     const skip = (page - 1) * limit;
-    const hasType = !!typeFilter && typeFilter !== 'All';
     const hasSearch = !!search;
     const pattern = hasSearch ? `%${search}%` : '%';
 
-    const [countRows, typeCountRows] = await Promise.all([
-      this.core.$queryRaw<CountRow[]>`
-        SELECT COUNT(*)::int AS c FROM "Activity"
-        WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
-          AND "assignedTo" != ${userId}
-          AND (${!hasType} OR activity_type::text = ${typeFilter ?? ''})
-          AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
-      `,
+    // Counts per kind (stable across tab switches)
+    const [taskTypeCounts, procPending, routinePending, inspectionPending, bdaPending, flixPending, concernPending, plannedAuditPending, auditDefPending] = await Promise.all([
       this.core.$queryRaw<{ type: string; c: number }[]>`
         SELECT activity_type::text AS type, COUNT(*)::int AS c FROM "Activity"
-        WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
-          AND "assignedTo" != ${userId}
+        WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW' AND "assignedTo" != ${userId}
         GROUP BY activity_type
       `,
+      this.cnt`SELECT COUNT(*)::int AS c FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text = 'PENDING_APPROVAL'`,
+      this.cnt`SELECT COUNT(*)::int AS c FROM routines WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'`,
+      this.cnt`SELECT COUNT(*)::int AS c FROM inspections WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'`,
+      this.cnt`SELECT COUNT(*)::int AS c FROM bdas WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM flix_videos WHERE org_id = ${orgId} AND status::text = 'PENDING'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM concerns WHERE org_id = ${orgId} AND review_status = 'PENDING' AND kind::text = 'ON_DEMAND'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM concerns WHERE org_id = ${orgId} AND review_status = 'PENDING' AND kind::text = 'PLANNED'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM audit_definitions WHERE org_id = ${orgId} AND status::text = 'PENDING_APPROVAL'`,
     ]);
-    const total = countRows[0]?.c ?? 0;
-    const typeCounts: Record<string, number> = {};
-    let allTotal = 0;
-    typeCountRows.forEach((r) => { typeCounts[r.type] = r.c; allTotal += r.c; });
-    typeCounts['All'] = allTotal;
 
-    const items = await this.core.$queryRaw<ActivityRow[]>`
-      SELECT id, title, description, status::text, "assignedToName", "dueDate",
-             "assetFullPath", activity_type::text as type, "createdAt", "updatedAt"
-      FROM "Activity"
-      WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
-        AND "assignedTo" != ${userId}
-        AND (${!hasType} OR activity_type::text = ${typeFilter ?? ''})
-        AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
-      ORDER BY "createdAt" DESC
-      OFFSET ${skip} LIMIT ${limit}
-    `;
+    // Build kind counts matching mobile structure
+    const tasksByType: Record<string, number> = {};
+    let tasksTotal = 0;
+    taskTypeCounts.forEach((r) => { tasksByType[r.type] = r.c; tasksTotal += r.c; });
+
+    const counts: Record<string, number> = {
+      all: tasksTotal + procPending + routinePending + inspectionPending + bdaPending + flixPending + concernPending + plannedAuditPending + auditDefPending,
+      activity: tasksTotal,
+      procedure: procPending,
+      routine: routinePending,
+      inspection: inspectionPending,
+      bda: bdaPending,
+      flix: flixPending,
+      concern: concernPending,
+      plannedAudit: plannedAuditPending,
+      audit: auditDefPending,
+    };
+
+    // Determine which items to fetch based on kind filter
+    const isTaskKind = !kindFilter || kindFilter === 'All' || kindFilter === 'activity';
+    const hasActType = !!typeFilter && typeFilter !== 'All';
+
+    let items: any[] = [];
+    let total = 0;
+
+    if (kindFilter === 'activity' || !kindFilter || kindFilter === 'All') {
+      // Task approvals (activities SUBMITTED_FOR_REVIEW)
+      if (!kindFilter || kindFilter === 'All' || kindFilter === 'activity') {
+        const taskCountRows = await this.core.$queryRaw<CountRow[]>`
+          SELECT COUNT(*)::int AS c FROM "Activity"
+          WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
+            AND "assignedTo" != ${userId}
+            AND (${!hasActType} OR activity_type::text = ${typeFilter ?? ''})
+            AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
+        `;
+        const taskRows = await this.core.$queryRaw<ActivityRow[]>`
+          SELECT id, title, description, status::text, "assignedToName", "dueDate",
+                 "assetFullPath", activity_type::text as type, "createdAt", "updatedAt"
+          FROM "Activity"
+          WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
+            AND "assignedTo" != ${userId}
+            AND (${!hasActType} OR activity_type::text = ${typeFilter ?? ''})
+            AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
+          ORDER BY "createdAt" DESC
+          OFFSET ${skip} LIMIT ${limit}
+        `;
+        total = taskCountRows[0]?.c ?? 0;
+        items = taskRows.map((a) => ({
+          kind: 'activity', id: a.id, title: a.title, description: a.description, status: a.status,
+          assignedToName: a.assignedToName, dueDate: a.dueDate?.toISOString() ?? null,
+          assetFullPath: a.assetFullPath, type: a.type, activityType: a.type,
+          createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(),
+        }));
+      }
+    }
+
+    if (kindFilter === 'procedure') {
+      const rows = await this.core.$queryRaw<any[]>`
+        SELECT id, title, description, category::text, status::text, updated_at, created_by
+        FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text = 'PENDING_APPROVAL'
+          AND (${!hasSearch} OR title ILIKE ${pattern})
+        ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+      `;
+      total = procPending;
+      items = rows.map((p) => ({ kind: 'procedure', id: p.id, title: p.title, description: p.description, category: p.category, status: p.status, createdAt: p.updated_at?.toISOString() }));
+    }
+
+    if (kindFilter === 'routine') {
+      const rows = await this.core.$queryRaw<any[]>`
+        SELECT id, title, description, category::text, content_status::text AS status, updated_at
+        FROM routines WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'
+          AND (${!hasSearch} OR title ILIKE ${pattern})
+        ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+      `;
+      total = routinePending;
+      items = rows.map((r) => ({ kind: 'routine', id: r.id, title: r.title, description: r.description, category: r.category, status: r.status, createdAt: r.updated_at?.toISOString() }));
+    }
+
+    if (kindFilter === 'inspection') {
+      const rows = await this.core.$queryRaw<any[]>`
+        SELECT id, title, description, category::text, content_status::text AS status, updated_at
+        FROM inspections WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'
+          AND (${!hasSearch} OR title ILIKE ${pattern})
+        ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+      `;
+      total = inspectionPending;
+      items = rows.map((r) => ({ kind: 'inspection', id: r.id, title: r.title, description: r.description, category: r.category, status: r.status, createdAt: r.updated_at?.toISOString() }));
+    }
+
+    if (kindFilter === 'bda') {
+      const rows = await this.core.$queryRaw<any[]>`
+        SELECT id, title, description, category::text, content_status::text AS status, updated_at
+        FROM bdas WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'
+          AND (${!hasSearch} OR title ILIKE ${pattern})
+        ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+      `;
+      total = bdaPending;
+      items = rows.map((r) => ({ kind: 'bda', id: r.id, title: r.title, description: r.description, category: r.category, status: r.status, createdAt: r.updated_at?.toISOString() }));
+    }
+
+    if (kindFilter === 'concern') {
+      try {
+        const rows = await this.core.$queryRaw<any[]>`
+          SELECT id, title, description, review_status::text AS status, updated_at
+          FROM concerns WHERE org_id = ${orgId} AND review_status = 'PENDING' AND kind::text = 'ON_DEMAND'
+            AND (${!hasSearch} OR title ILIKE ${pattern})
+          ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+        `;
+        total = concernPending;
+        items = rows.map((r) => ({ kind: 'concern', id: r.id, title: r.title, description: r.description, status: r.status, createdAt: r.updated_at?.toISOString() }));
+      } catch { total = 0; items = []; }
+    }
+
+    if (kindFilter === 'plannedAudit') {
+      try {
+        const rows = await this.core.$queryRaw<any[]>`
+          SELECT id, title, description, review_status::text AS status, updated_at
+          FROM concerns WHERE org_id = ${orgId} AND review_status = 'PENDING' AND kind::text = 'PLANNED'
+            AND (${!hasSearch} OR title ILIKE ${pattern})
+          ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+        `;
+        total = plannedAuditPending;
+        items = rows.map((r) => ({ kind: 'plannedAudit', id: r.id, title: r.title, description: r.description, status: r.status, createdAt: r.updated_at?.toISOString() }));
+      } catch { total = 0; items = []; }
+    }
+
+    if (kindFilter === 'flix') {
+      try {
+        const rows = await this.core.$queryRaw<any[]>`
+          SELECT id, title, status::text, updated_at
+          FROM flix_videos WHERE org_id = ${orgId} AND status::text = 'PENDING'
+            AND (${!hasSearch} OR title ILIKE ${pattern})
+          ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+        `;
+        total = flixPending;
+        items = rows.map((r) => ({ kind: 'flix', id: r.id, title: r.title, status: r.status, createdAt: r.updated_at?.toISOString() }));
+      } catch { total = 0; items = []; }
+    }
+
+    if (kindFilter === 'audit') {
+      try {
+        const rows = await this.core.$queryRaw<any[]>`
+          SELECT id, title, status::text, updated_at
+          FROM audit_definitions WHERE org_id = ${orgId} AND status::text = 'PENDING_APPROVAL'
+            AND (${!hasSearch} OR title ILIKE ${pattern})
+          ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+        `;
+        total = auditDefPending;
+        items = rows.map((r) => ({ kind: 'audit', id: r.id, title: r.title, status: r.status, createdAt: r.updated_at?.toISOString() }));
+      } catch { total = 0; items = []; }
+    }
 
     return {
       total,
-      data: items.map((a) => ({
-        id: a.id, title: a.title, description: a.description, status: a.status,
-        assignedToName: a.assignedToName, dueDate: a.dueDate?.toISOString() ?? null,
-        assetFullPath: a.assetFullPath, type: a.type, createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(),
-      })),
+      data: items,
       page,
       totalPages: Math.ceil(total / limit),
-      typeCounts,
+      counts,
+      tasksByType,
     };
   }
 
@@ -867,6 +1000,15 @@ export class WorkController {
       modules,
       fields: {},
     };
+  }
+
+  private async cnt(strings: TemplateStringsArray, ...values: unknown[]): Promise<number> {
+    const rows = await this.core.$queryRaw<CountRow[]>(strings, ...values);
+    return rows[0]?.c ?? 0;
+  }
+
+  private async cntSafe(strings: TemplateStringsArray, ...values: unknown[]): Promise<number> {
+    try { return await this.cnt(strings, ...values); } catch { return 0; }
   }
 
 }

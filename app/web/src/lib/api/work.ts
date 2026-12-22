@@ -126,21 +126,39 @@ export function useActivityCounts() {
   });
 }
 
-export interface ApprovalsResponse {
-  total: number;
-  data: ActivityItem[];
-  page: number;
-  totalPages: number;
-  typeCounts?: Record<string, number>;
+export interface ApprovalRow {
+  kind: string;
+  id: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  assignedToName?: string | null;
+  dueDate?: string | null;
+  assetFullPath?: string | null;
+  type?: string;
+  activityType?: string;
+  category?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-export function useApprovalsList(page: number, type?: string, sort?: string, search?: string) {
+export interface ApprovalsResponse {
+  total: number;
+  data: ApprovalRow[];
+  page: number;
+  totalPages: number;
+  counts?: Record<string, number>;
+  tasksByType?: Record<string, number>;
+}
+
+export function useApprovalsList(page: number, kind?: string, type?: string, sort?: string, search?: string) {
   const params = new URLSearchParams({ page: String(page), limit: "50" });
+  if (kind && kind !== "All") params.set("kind", kind);
   if (type && type !== "All") params.set("type", type);
   if (sort) params.set("sort", sort);
   if (search) params.set("search", search);
   return useQuery({
-    queryKey: ["work", "approvals", page, type, sort, search],
+    queryKey: ["work", "approvals", page, kind, type, sort, search],
     queryFn: () => apiFetch<ApprovalsResponse>(`/approvals?${params.toString()}`),
   });
 }

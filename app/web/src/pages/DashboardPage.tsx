@@ -773,24 +773,27 @@ function TenantDashboard() {
         const reviewCount = sumData?.content?.tasks?.submitted ?? 0;
         if (reviewCount <= 0) return null;
         return (
-          <section style={{
-            display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 18px",
-            border: "1px solid #E5E7EB", borderRadius: "14px", backgroundColor: "#FFFFFF",
-            cursor: "pointer", transition: "box-shadow 150ms",
-          }} onClick={() => void navigate({ to: "/pending-approvals" as never })}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.boxShadow = "0 2px 8px rgba(0,0,0,0.06)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-              <div style={{ width: "40px", height: "40px", borderRadius: "10px", backgroundColor: "#F3F4F6", display: "grid", placeItems: "center" }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 9h16"/><path d="M12 2v4"/></svg>
-              </div>
-              <div>
-                <Text style={{ fontSize: "15px", fontWeight: 600, color: T.text, fontFamily: T.font, display: "block" }}>{reviewCount} submissions awaiting your approval</Text>
-                <Text style={{ fontSize: "13px", color: T.muted, fontFamily: T.font }}>Tap to review</Text>
-              </div>
-            </div>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round"><path d="M9 18l6-6-6-6"/></svg>
-          </section>
+          <a href="/pending-approvals" onClick={(e) => { e.preventDefault(); void navigate({ to: "/pending-approvals" as never }); }}
+            style={{
+              position: "relative", boxSizing: "border-box", display: "flex", alignItems: "center", gap: "10px",
+              width: "100%", minHeight: "85px", padding: "14px", overflow: "hidden",
+              border: 0, borderRadius: "14px", background: "#0059cc", color: "#ffffff",
+              fontFamily: T.font, textAlign: "left", textDecoration: "none", cursor: "pointer",
+            }}>
+            <span aria-hidden="true" style={{ position: "absolute", top: "-34px", right: "-24px", boxSizing: "border-box", width: "101px", height: "101px", border: "14px solid #1565d0", borderRadius: "50%" }} />
+            <span aria-hidden="true" style={{ position: "relative", flex: "none", display: "grid", placeItems: "center", width: "42px", height: "42px", borderRadius: "12px", background: "#1c6dd2" }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+              </svg>
+            </span>
+            <span style={{ position: "relative", flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "9.6px", lineHeight: "12px", fontWeight: 700, letterSpacing: "0.5px", color: "#ffffff", textTransform: "uppercase" }}>Needs your attention</span>
+              <span style={{ display: "block", maxWidth: "200px", marginTop: "2px", fontSize: "16px", lineHeight: "21px", fontWeight: 700, letterSpacing: "-0.16px", color: "#ffffff" }}>{reviewCount} submissions awaiting your approval</span>
+            </span>
+            <span aria-hidden="true" style={{ position: "relative", flex: "none", display: "grid", placeItems: "center", width: "28px", height: "28px", borderRadius: "50%", background: "#1c6dd2" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </span>
+          </a>
         );
       })()}
 
