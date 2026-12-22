@@ -4,6 +4,26 @@ import { Roles } from '../auth/decorators';
 import { ApiError } from '../common/api-error';
 import { CorePrisma } from '../prisma/core-prisma.service';
 import { ApiServiceClient } from '../gateway/api-service-client';
+import { BlobSASPermissions, BlobServiceClient, generateBlobSASQueryParameters, StorageSharedKeyCredential } from '@azure/storage-blob';
+
+function signImageUrls(urls: string[]): string[] {
+  const connStr = process.env.AZURE_STORAGE_CONNECTION_STRING;
+  const container = process.env.AZURE_STORAGE_CONTAINER_NAME ?? 'media';
+  if (!connStr) return urls;
+  try {
+    const svc = BlobServiceClient.fromConnectionString(connStr);
+    const cred = svc.credential as StorageSharedKeyCredential;
+    const expiresOn = new Date(Date.now() + 60 * 60 * 1000);
+    return urls.map((url) => {
+      if (!url) return url;
+      const match = url.match(/\/media\/([^?]+)/);
+      if (!match) return url;
+      const blobName = match[1];
+      const sas = generateBlobSASQueryParameters({ containerName: container, blobName, permissions: BlobSASPermissions.parse('r'), expiresOn }, cred).toString();
+      return `${url}?${sas}`;
+    });
+  } catch { return urls; }
+}
 
 interface LookupRow {
   id: string; title: string; status: string; category: string | null;
@@ -512,6 +532,7 @@ export class WorkController {
     const { orgId } = req.auth!;
     const procs = await this.core.$queryRaw<any[]>`
       SELECT p.id, p.title, p.status::text, p.category::text, p.assigned_asset_id, p.version, p.created_at,
+             p.image_url, p.description,
              (SELECT COUNT(*)::int FROM procedure_steps ps WHERE ps.procedure_id = p.id) AS step_count
       FROM procedures p WHERE p.org_id = ${orgId} AND p.status::text = 'PUBLISHED' AND p.archived_at IS NULL
       ORDER BY p.title
@@ -521,6 +542,8 @@ export class WorkController {
       assetId: p.assigned_asset_id, version: p.version,
       stepCount: p.step_count ?? 0,
       updatedAt: p.created_at?.toISOString() ?? null,
+      imageUrl: signImageUrls(p.image_url ?? []),
+      description: p.description ?? null,
     }));
   }
 
@@ -655,14 +678,26 @@ export class WorkController {
     const proc = await this.core.$queryRaw<any[]>`SELECT id FROM procedures WHERE id = ${procedureId} AND org_id = ${orgId}`;
     if (proc.length === 0) throw new ApiError(404, 'NOT_FOUND', 'Procedure not found.');
     const steps = await this.core.$queryRaw<any[]>`
-      SELECT id, title, type::text, checklist_items, description, "order"
+      SELECT id, title, type::text, checklist_items, description, "order",
+             is_safety_step, warning_text, is_counted, requires_evidence,
+             media_url, section_title, section_order
       FROM procedure_steps WHERE procedure_id = ${procedureId}
-      ORDER BY "order"
+      ORDER BY section_order ASC NULLS FIRST, "order"
     `;
     return steps.map((s: any) => ({
       id: s.id, title: s.title, stepType: s.type, checklistItems: s.checklist_items ?? [],
       description: s.description, sortOrder: s.order,
+      isSafetyStep: s.is_safety_step ?? false, warningText: s.warning_text ?? null,
+      isCounted: s.is_counted ?? false, requiresEvidence: s.requires_evidence ?? false,
+      mediaUrl: s.media_url ?? null, sectionTitle: s.section_title ?? null,
+      sectionOrder: s.section_order ?? null,
     }));
+  }
+
+  @Post('web-api/media/sign-urls')
+  async signMediaUrls(@Req() req: Request, @Body() body: { urls: string[] }) {
+    req.auth!;
+    return { urls: signImageUrls(body.urls ?? []) };
   }
 
   @Post('activities/:activityId/items/:itemId/start-run')

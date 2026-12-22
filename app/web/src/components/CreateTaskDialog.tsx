@@ -36,7 +36,7 @@ function MicButton({ onResult, size = 18 }: { onResult: (text: string) => void; 
 
 interface AssignableUser { id: string; name: string; role: string; email: string }
 interface AssetOption { id: string; name: string; tagId?: string; type: string; parentId?: string }
-interface ItemOption { id: string; title: string; status: string; category?: string; assetId?: string; updatedAt?: string; version?: string; stepCount?: number }
+interface ItemOption { id: string; title: string; status: string; category?: string; assetId?: string; updatedAt?: string; version?: string; stepCount?: number; imageUrl?: string[]; description?: string | null }
 
 const T = {
   bg: "#FFFFFF", footerBg: "#FAFAF8", divider: "#EFEEEA", rowDivider: "#F1F0EC",
@@ -318,6 +318,9 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const dragIdxRef = useRef<number | null>(null);
   const [dragActive, setDragActive] = useState<number | null>(null);
+  const [viewingProcId, setViewingProcId] = useState<string | null>(null);
+  const [viewingProcSteps, setViewingProcSteps] = useState<any[]>([]);
+  const [viewingProcLoading, setViewingProcLoading] = useState(false);
 
   const users = useQuery({ queryKey: ["assignable-users"], queryFn: () => apiFetch<AssignableUser[]>("/activities/assignable-users"), enabled: open });
   const assets = useQuery({ queryKey: ["assets-for-task"], queryFn: () => apiFetch<AssetOption[]>("/activities/assets"), enabled: open });
@@ -415,7 +418,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
   function resetForm() {
     setTitle(""); setDescription(""); setActivityType("PROCEDURE"); setAssignedTo("");
     setSelectedAsset(""); setAssetSearch(""); setAssetDropdownOpen(false);
-    setSelectedItems([]); setItemSearch(""); setShowItemPicker(false);
+    setSelectedItems([]); setItemSearch(""); setShowItemPicker(false); setViewingProcId(null);
     setFieldErrors({}); setShowUnsavedDialog(false);
     setUserSearch(""); setUserDropOpen(false);
   }
@@ -720,7 +723,7 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                 document.body.style.overflow = "hidden";
                 const cleanup = () => { document.body.style.overflow = ""; };
                 return createPortal(
-                  <div style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={() => { cleanup(); setShowItemPicker(false); }}>
+                  <div style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "flex-end", justifyContent: "center" }} onClick={() => { cleanup(); setShowItemPicker(false); setViewingProcId(null); }}>
                     <div style={{ position: "absolute", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", backdropFilter: "blur(2px)" }} />
                     <div onClick={(e) => e.stopPropagation()} style={{
                       position: "relative", width: "680px", maxHeight: "85vh",
@@ -742,15 +745,138 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                           {selectedItems.length > 0 && (
-                            <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); }} style={{ height: "30px", padding: "0 12px", border: `1px solid ${T.border}`, borderRadius: "8px", backgroundColor: "#F3F4F6", cursor: "pointer", fontSize: "12px", fontWeight: 600, color: T.textSec, fontFamily: T.font, display: "flex", alignItems: "center", gap: "4px" }}>
+                            <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); setViewingProcId(null); }} style={{ height: "30px", padding: "0 12px", border: `1px solid ${T.border}`, borderRadius: "8px", backgroundColor: "#F3F4F6", cursor: "pointer", fontSize: "12px", fontWeight: 600, color: T.textSec, fontFamily: T.font, display: "flex", alignItems: "center", gap: "4px" }}>
                               View all
                             </button>
                           )}
-                          <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); }} style={{ width: "32px", height: "32px", border: `1px solid ${T.border}`, borderRadius: "8px", backgroundColor: "#F3F4F6", cursor: "pointer", display: "grid", placeItems: "center" }} aria-label="Close">
+                          <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); setViewingProcId(null); }} style={{ width: "32px", height: "32px", border: `1px solid ${T.border}`, borderRadius: "8px", backgroundColor: "#F3F4F6", cursor: "pointer", display: "grid", placeItems: "center" }} aria-label="Close">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.textSec} strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                           </button>
                         </div>
                       </div>
+                      {/* Procedure detail view */}
+                      {viewingProcId ? (() => {
+                        const proc = (itemsQuery.data ?? []).find((p) => p.id === viewingProcId);
+                        const isAdded = selectedItems.includes(viewingProcId);
+                        const catIcon: Record<string, { icon: React.ReactNode; color: string }> = {
+                          Maintenance: { color: "#6941C6", icon: <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/> },
+                          Operational: { color: "#0E7C77", icon: <><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></> },
+                          Safety: { color: "#D97A2B", icon: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> },
+                          Emergency: { color: "#B42335", icon: <><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></> },
+                          Quality: { color: "#1F4FC4", icon: <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></> },
+                        };
+                        const ci = catIcon[proc?.category ?? ""] ?? { color: T.muted, icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></> };
+                        const STEP_COLORS: Record<string, { bg: string; color: string; label: string }> = {
+                          instruction: { bg: "#EFF6FF", color: "#1F5FBF", label: "Instruction" },
+                          pass_fail_na: { bg: "#ECFDF3", color: "#1E7A46", label: "Pass / Fail" },
+                          number_input: { bg: "#FFF8EB", color: "#B26A00", label: "Number input" },
+                          text_input: { bg: "#F3F4F6", color: "#5A6270", label: "Text input" },
+                          photo: { bg: "#FEF3F2", color: "#B42318", label: "Photo" },
+                          image_upload: { bg: "#FEF3F2", color: "#B42318", label: "Image upload" },
+                          checklist: { bg: "#F0FDFA", color: "#0D9488", label: "Checklist" },
+                        };
+                        const coverImg = proc?.imageUrl?.[0] ?? null;
+                        const sections = new Map<string, any[]>();
+                        for (const step of viewingProcSteps) {
+                          const sec = step.sectionTitle || "Steps";
+                          if (!sections.has(sec)) sections.set(sec, []);
+                          sections.get(sec)!.push(step);
+                        }
+                        return (
+                          <>
+                            <div style={{ padding: "0 20px 12px", borderBottom: `1px solid ${T.divider}` }}>
+                              <button type="button" onClick={() => setViewingProcId(null)} style={{ display: "flex", alignItems: "center", gap: "6px", border: "none", background: "none", cursor: "pointer", padding: "4px 0", fontSize: "13px", fontWeight: 500, color: T.blue, fontFamily: T.font }}>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>
+                                Back to list
+                              </button>
+                            </div>
+                            <div style={{ flex: 1, overflowY: "auto", padding: "0" }}>
+                              {proc && (
+                                <div style={{ display: "flex", flexDirection: "column" }}>
+                                  {/* Cover image */}
+                                  {coverImg && (
+                                    <div style={{ width: "100%", height: "180px", overflow: "hidden", position: "relative" }}>
+                                      <img src={coverImg} alt={proc.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                                      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(transparent 50%, rgba(0,0,0,0.5))" }} />
+                                    </div>
+                                  )}
+                                  {/* Header */}
+                                  <div style={{ padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
+                                    <div style={{ flex: 1 }}>
+                                      <div style={{ fontSize: "18px", fontWeight: 700, color: T.text, fontFamily: T.font }}>{proc.title}</div>
+                                      <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: T.muted, fontFamily: T.font, marginTop: "6px", flexWrap: "wrap" }}>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={ci.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{ci.icon}</svg>
+                                        <span>{proc.category ?? "General"}</span>
+                                        <span style={{ color: "#D1D5DB" }}>·</span>
+                                        <span>{selectedAssetObj?.name ?? ""}</span>
+                                        {proc.stepCount ? <><span style={{ color: "#D1D5DB" }}>·</span><span>{proc.stepCount} steps</span></> : null}
+                                        {proc.version ? <><span style={{ color: "#D1D5DB" }}>·</span><span>v{proc.version}</span></> : null}
+                                      </div>
+                                      {proc.updatedAt && <div style={{ fontSize: "11px", color: T.faint, fontFamily: T.font, marginTop: "4px" }}>Created {new Date(proc.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</div>}
+                                      {proc.description && <div style={{ fontSize: "13px", color: T.textSec, fontFamily: T.font, marginTop: "8px", lineHeight: 1.5 }}>{proc.description}</div>}
+                                    </div>
+                                    {isAdded ? (
+                                      <button type="button" onClick={() => setSelectedItems((prev) => prev.filter((id) => id !== viewingProcId))} style={{ height: "32px", padding: "0 14px", border: "1px solid #D1D5DB", backgroundColor: "#fff", borderRadius: "8px", cursor: "pointer", display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, fontSize: "13px", fontWeight: 500, color: T.textSec, fontFamily: T.font }}>
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.textSec} strokeWidth="2.5" strokeLinecap="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                        Added
+                                      </button>
+                                    ) : (
+                                      <button type="button" onClick={() => setSelectedItems((prev) => [...prev, viewingProcId])} style={{ height: "32px", padding: "0 14px", border: "none", backgroundColor: T.blue, borderRadius: "8px", cursor: "pointer", display: "flex", alignItems: "center", gap: "5px", flexShrink: 0, fontSize: "13px", fontWeight: 500, color: "#fff", fontFamily: T.font }}>
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                        Add
+                                      </button>
+                                    )}
+                                  </div>
+                                  {/* Steps */}
+                                  <div style={{ padding: "0 20px 20px" }}>
+                                    <div style={{ borderTop: `1px solid ${T.divider}`, paddingTop: "16px" }}>
+                                      <div style={{ fontSize: "14px", fontWeight: 600, color: T.text, fontFamily: T.font, marginBottom: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.text} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                                        Steps ({viewingProcSteps.length})
+                                      </div>
+                                      {viewingProcLoading && <div style={{ fontSize: "13px", color: T.faint, padding: "12px 0" }}>Loading steps...</div>}
+                                      {!viewingProcLoading && viewingProcSteps.length === 0 && <div style={{ fontSize: "13px", color: T.faint, padding: "12px 0" }}>No steps defined yet.</div>}
+                                      {[...sections.entries()].map(([section, sectionSteps]) => (
+                                        <div key={section} style={{ marginBottom: "8px" }}>
+                                          {sections.size > 1 && <div style={{ fontSize: "11px", fontWeight: 700, color: ci.color, textTransform: "uppercase", letterSpacing: "0.06em", padding: "8px 0 4px" }}>{section}</div>}
+                                          {sectionSteps.map((step: any, si: number) => {
+                                            const sc = STEP_COLORS[step.stepType] ?? STEP_COLORS.instruction;
+                                            return (
+                                              <div key={step.id} style={{ display: "flex", gap: "12px", padding: "12px 0", borderTop: si > 0 ? `1px solid ${T.rowDivider}` : "none" }}>
+                                                <div style={{ width: "28px", height: "28px", borderRadius: "8px", background: `linear-gradient(135deg, ${sc.bg}, ${sc.color}10)`, border: `1px solid ${sc.color}30`, display: "grid", placeItems: "center", fontSize: "12px", fontWeight: 700, color: sc.color, flexShrink: 0 }}>{step.isCounted ? step.sortOrder : (si + 1)}</div>
+                                                <div style={{ flex: 1 }}>
+                                                  <div style={{ fontSize: "14px", fontWeight: 500, color: T.text, fontFamily: T.font }}>{step.title}</div>
+                                                  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginTop: "4px" }}>
+                                                    <span style={{ fontSize: "10px", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", backgroundColor: sc.bg, color: sc.color, border: `1px solid ${sc.color}40` }}>{sc.label}</span>
+                                                    {step.isSafetyStep && <span style={{ fontSize: "10px", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", backgroundColor: "#FEF3F2", color: "#B42318", border: "1px solid #FECDC9" }}>Safety</span>}
+                                                    {step.requiresEvidence && <span style={{ fontSize: "10px", fontWeight: 600, padding: "2px 8px", borderRadius: "4px", backgroundColor: "#FFF8EB", color: "#B26A00", border: "1px solid #FEDF89" }}>Evidence</span>}
+                                                  </div>
+                                                  {step.warningText && <div style={{ fontSize: "11px", color: "#B42335", marginTop: "4px", display: "flex", alignItems: "center", gap: "4px" }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#B42335" strokeWidth="2" strokeLinecap="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>{step.warningText}</div>}
+                                                  {step.description && <div style={{ fontSize: "12px", color: T.faint, marginTop: "4px", lineHeight: 1.4 }}>{step.description}</div>}
+                                                  {step.checklistItems?.length > 0 && (
+                                                    <div style={{ marginTop: "6px", display: "flex", flexDirection: "column", gap: "3px" }}>
+                                                      {step.checklistItems.map((item: string, idx: number) => (
+                                                        <div key={idx} style={{ fontSize: "12px", color: T.muted, display: "flex", alignItems: "center", gap: "5px" }}>
+                                                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1E7A46" strokeWidth="2" strokeLinecap="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                                          {item}
+                                                        </div>
+                                                      ))}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </>
+                        );
+                      })() : <>
                       {/* Search */}
                       <div style={{ padding: "0 20px 10px", position: "relative" }}>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round" style={{ position: "absolute", left: "30px", top: "10px" }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -796,9 +922,9 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                                   <span style={{ fontSize: "15px", fontWeight: 600, color: T.text, fontFamily: T.font }}>{p.title}</span>
-                                  <a href={`/work/procedures/${p.id}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} style={{ display: "inline-flex", flexShrink: 0 }} title="Open procedure">
+                                  <button type="button" onClick={(e) => { e.stopPropagation(); setViewingProcId(p.id); setViewingProcLoading(true); setViewingProcSteps([]); apiFetch<any[]>(`/activities/procedures/${p.id}/steps`).then((s) => { setViewingProcSteps(s); setViewingProcLoading(false); }).catch(() => setViewingProcLoading(false)); }} style={{ display: "inline-flex", flexShrink: 0, border: "none", background: "none", cursor: "pointer", padding: 0 }} title="View procedure">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={T.blue} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                                  </a>
+                                  </button>
                                 </div>
                                 <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: T.muted, fontFamily: T.font, marginTop: "4px" }}>
                                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={ci.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{ci.icon}</svg>
@@ -822,10 +948,11 @@ export function CreateTaskDialog({ open, onClose, editDraft }: { open: boolean; 
                       </div>
                       {/* Done button */}
                       <div style={{ padding: "12px 20px 20px", borderTop: `1px solid ${T.divider}` }}>
-                        <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); }} style={{ width: "100%", height: "48px", backgroundColor: T.blue, color: "#fff", border: "none", borderRadius: "12px", fontSize: "16px", fontWeight: 600, cursor: "pointer", fontFamily: T.font }}>
+                        <button type="button" onClick={() => { document.body.style.overflow = ""; setShowItemPicker(false); setViewingProcId(null); }} style={{ width: "100%", height: "48px", backgroundColor: T.blue, color: "#fff", border: "none", borderRadius: "12px", fontSize: "16px", fontWeight: 600, cursor: "pointer", fontFamily: T.font }}>
                           Done{selectedItems.length > 0 ? ` (${selectedItems.length} added)` : ""}
                         </button>
                       </div>
+                      </>}
                     </div>
                   </div>,
                   document.body,

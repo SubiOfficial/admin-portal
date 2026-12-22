@@ -46,6 +46,7 @@ interface ProcedureData {
   customFields?: Record<string, unknown>;
   steps?: ProcStep[]; assignments?: ProcAssignment[]; linkedTasks?: LinkedTask[]; executionRuns?: ExecRun[];
   statusCode?: number;
+  signedImages?: { links?: Record<string, string>; expiresAt?: string };
 }
 
 const PROC_COLOR = moduleColor("PROCEDURE");
@@ -149,11 +150,19 @@ export function ProcedureDetailPage({ id }: { id: string }) {
     queryKey: ["procedure", id],
     queryFn: () => apiFetch<ProcedureData>(`/procedures/${id}`),
   });
+  const imageUrls = data?.imageUrl?.filter(Boolean) ?? [];
+  const { data: signedData } = useQuery({
+    queryKey: ["sign-media", ...imageUrls],
+    queryFn: () => apiFetch<{ urls: string[] }>("/web-api/media/sign-urls", { method: "POST", json: { urls: imageUrls } }),
+    enabled: imageUrls.length > 0,
+  });
 
   if (isLoading) return <InlineLoader message="Loading procedure…" />;
   if (isError || !data) return <Text>Could not load procedure.</Text>;
 
   const p = data;
+  const signedImageMap = new Map<string, string>();
+  if (signedData?.urls) imageUrls.forEach((u, i) => { if (signedData.urls[i]) signedImageMap.set(u, signedData.urls[i]); });
   const sections = new Map<string, ProcStep[]>();
   for (const step of p.steps ?? []) {
     const sec = step.sectionTitle || "Steps";
@@ -169,6 +178,15 @@ export function ProcedureDetailPage({ id }: { id: string }) {
 
       {/* Hero Card */}
       <div className={s.heroCard}>
+        {(p.imageUrl?.length ?? 0) > 0 && (() => {
+          const raw = p.imageUrl![0];
+          const src = signedImageMap.get(raw) ?? p.signedImages?.links?.[raw] ?? raw;
+          return (
+            <div style={{ margin: "-28px -28px 16px", borderRadius: "0 0 0 0", overflow: "hidden", maxHeight: "220px" }}>
+              <img src={src} alt={p.title} style={{ width: "100%", height: "220px", objectFit: "cover", display: "block" }} />
+            </div>
+          );
+        })()}
         <div className={s.heroTop}>
           <div className={s.heroLeft}>
             <Text className={s.title}>{p.title}</Text>
