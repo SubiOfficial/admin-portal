@@ -182,6 +182,8 @@ export function ModuleListPage({ moduleKey, title, subtitle, items, isLoading, i
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>("updatedAt");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 7;
 
   const categories = useMemo(() => {
     const cats = new Set<string>();
@@ -226,9 +228,12 @@ export function ModuleListPage({ moduleKey, title, subtitle, items, isLoading, i
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir(sortDir === "asc" ? "desc" : "asc");
     else { setSortKey(key); setSortDir(key === "updatedAt" ? "desc" : "asc"); }
+    setCurrentPage(1);
   };
 
-  const clearAll = () => { setSearch(""); setStatusFilter(null); setCategoryFilter(null); };
+  const clearAll = () => { setSearch(""); setStatusFilter(null); setCategoryFilter(null); setCurrentPage(1); };
+  const totalPages = Math.ceil(filtered.length / pageSize);
+  const paged = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const sortHeader = (label: string, col: SortKey) => (
     <th className={`${s.th} ${sortKey === col ? s.thActive : ""}`} onClick={() => toggleSort(col)}>
@@ -300,7 +305,7 @@ export function ModuleListPage({ moduleKey, title, subtitle, items, isLoading, i
             placeholder="Search by title, asset, code or category..."
             contentBefore={<Search24Regular style={{ width: 16, height: 16, color: D.textMuted }} />}
             value={search}
-            onChange={(_, d) => setSearch(d.value)}
+            onChange={(_, d) => { setSearch(d.value); setCurrentPage(1); }}
           />
           <div className={s.filterGroup}>
             {categories.length > 0 && (
@@ -308,7 +313,7 @@ export function ModuleListPage({ moduleKey, title, subtitle, items, isLoading, i
                 className={s.filterSelect}
                 size="medium"
                 value={categoryFilter ?? ""}
-                onChange={(_, d) => setCategoryFilter(d.value || null)}
+                onChange={(_, d) => { setCategoryFilter(d.value || null); setCurrentPage(1); }}
               >
                 <option value="">All categories</option>
                 {categories.map((cat) => <option key={cat} value={cat}>{humanizeEnum(cat)}</option>)}
@@ -379,7 +384,7 @@ export function ModuleListPage({ moduleKey, title, subtitle, items, isLoading, i
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item) => {
+                {paged.map((item) => {
                   const ss = STATUS_STYLES[item.status] ?? { bg: "#EFF6FF", color: "#1F5FBF", dot: "#1F5FBF" };
                   const parts = item.title.split(" · ");
                   const procTitle = parts[0];
@@ -437,11 +442,17 @@ export function ModuleListPage({ moduleKey, title, subtitle, items, isLoading, i
           </div>
         )}
 
-        {/* Footer */}
+        {/* Footer with pagination */}
         {filtered.length > 0 && (
           <div className={s.footer}>
-            <Text>Showing {formatCount(filtered.length)} {title.toLowerCase()}</Text>
-            <Text style={{ fontSize: "11px" }}>Sorted by {sortKey === "updatedAt" ? "last updated" : sortKey} · {sortDir === "asc" ? "ascending" : "descending"}</Text>
+            <Text>Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filtered.length)} of {formatCount(filtered.length)} {title.toLowerCase()}</Text>
+            {totalPages > 1 && (
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <Button size="small" appearance="outline" disabled={currentPage <= 1} onClick={() => setCurrentPage((p) => p - 1)} style={{ minWidth: "32px" }}>&lt;</Button>
+                <Text style={{ fontSize: "12px", color: D.textMuted, fontVariantNumeric: "tabular-nums" }}>{currentPage} / {totalPages}</Text>
+                <Button size="small" appearance="outline" disabled={currentPage >= totalPages} onClick={() => setCurrentPage((p) => p + 1)} style={{ minWidth: "32px" }}>&gt;</Button>
+              </div>
+            )}
           </div>
         )}
       </div>

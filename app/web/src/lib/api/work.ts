@@ -140,6 +140,9 @@ export interface ApprovalRow {
   category?: string;
   createdAt?: string;
   updatedAt?: string;
+  submittedAt?: string | null;
+  stepCount?: number;
+  progress?: { done: number; total: number } | null;
 }
 
 export interface ApprovalsResponse {
@@ -152,7 +155,7 @@ export interface ApprovalsResponse {
 }
 
 export function useApprovalsList(page: number, kind?: string, type?: string, sort?: string, search?: string) {
-  const params = new URLSearchParams({ page: String(page), limit: "50" });
+  const params = new URLSearchParams({ page: String(page), limit: "7" });
   if (kind && kind !== "All") params.set("kind", kind);
   if (type && type !== "All") params.set("type", type);
   if (sort) params.set("sort", sort);

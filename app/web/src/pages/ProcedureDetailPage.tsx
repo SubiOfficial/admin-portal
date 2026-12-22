@@ -57,7 +57,6 @@ const useStyles = makeStyles({
   heroCard: {
     padding: "28px 28px 24px", border: `1px solid ${D.cardBorder}`, borderRadius: D.cardRadius,
     boxShadow: D.cardShadow, backgroundColor: D.cardBg, display: "flex", flexDirection: "column", gap: "16px",
-    borderTop: `3px solid ${PROC_COLOR}`,
   },
   heroTop: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px", flexWrap: "wrap" },
   heroLeft: { flex: 1, minWidth: "280px", display: "flex", flexDirection: "column", gap: "8px" },
@@ -182,7 +181,7 @@ export function ProcedureDetailPage({ id }: { id: string }) {
           const raw = p.imageUrl![0];
           const src = signedImageMap.get(raw) ?? p.signedImages?.links?.[raw] ?? raw;
           return (
-            <div style={{ margin: "-28px -28px 16px", borderRadius: "0 0 0 0", overflow: "hidden", maxHeight: "220px" }}>
+            <div style={{ margin: "-28px -28px 16px", borderRadius: "14px 14px 0 0", overflow: "hidden", maxHeight: "220px" }}>
               <img src={src} alt={p.title} style={{ width: "100%", height: "220px", objectFit: "cover", display: "block" }} />
             </div>
           );

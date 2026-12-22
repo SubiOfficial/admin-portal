@@ -770,7 +770,7 @@ function TenantDashboard() {
 
       {/* Pending Approvals Banner */}
       {!isLoading && (() => {
-        const reviewCount = sumData?.content?.tasks?.submitted ?? 0;
+        const reviewCount = sumData?.kpis?.pendingApprovals ?? sumData?.content?.tasks?.submitted ?? 0;
         if (reviewCount <= 0) return null;
         return (
           <a href="/pending-approvals" onClick={(e) => { e.preventDefault(); void navigate({ to: "/pending-approvals" as never }); }}

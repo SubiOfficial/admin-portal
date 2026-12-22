@@ -1,4 +1,4 @@
-import { Badge, Text, makeStyles } from "@fluentui/react-components";
+import { Text, makeStyles } from "@fluentui/react-components";
 import { ArrowLeft24Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -14,17 +14,52 @@ const T = {
   greyTint: "#F4F3F0", font: "'IBM Plex Sans', -apple-system, sans-serif",
 } as const;
 
-const KIND_CONFIG: Record<string, { color: string; bg: string; icon: string; label: string }> = {
-  activity: { color: T.blue, bg: T.blueTint, label: "Tasks", icon: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" },
-  procedure: { color: T.blue, bg: T.blueTint, label: "Procedures", icon: "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M8 2h8v4H8V2zM9 14l2 2 4-4" },
-  routine: { color: T.purple, bg: T.purpleTint, label: "Routines", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2" },
-  inspection: { color: T.teal, bg: T.tealTint, label: "Inspections", icon: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" },
-  bda: { color: T.red, bg: T.redTint, label: "BDAs", icon: "M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01" },
-  concern: { color: T.amber, bg: T.amberTint, label: "On-demand Audits", icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6M16 13H8M16 17H8M10 9H8" },
-  plannedAudit: { color: T.amber, bg: T.amberTint, label: "Planned Audits", icon: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM16 2v4M8 2v4M3 10h18M9 14l2 2 4-4" },
-  audit: { color: T.amber, bg: T.amberTint, label: "Audit Definitions", icon: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6" },
-  flix: { color: "#E11D48", bg: "#FFF1F2", label: "Flix", icon: "M23 7l-7 5 7 5V7zM14 5H3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" },
+const KIND_CONFIG: Record<string, { color: string; bg: string; label: string }> = {
+  activity: { color: T.blue, bg: T.blueTint, label: "Tasks" },
+  procedure: { color: T.blue, bg: T.blueTint, label: "Procedures" },
+  routine: { color: T.purple, bg: T.purpleTint, label: "Routines" },
+  inspection: { color: T.teal, bg: T.tealTint, label: "Inspections" },
+  bda: { color: T.red, bg: T.redTint, label: "BDAs" },
+  concern: { color: T.amber, bg: T.amberTint, label: "On-demand Audits" },
+  plannedAudit: { color: T.amber, bg: T.amberTint, label: "Planned Audits" },
+  audit: { color: T.amber, bg: T.amberTint, label: "Audit Definitions" },
+  flix: { color: "#E11D48", bg: "#FFF1F2", label: "Flix" },
 };
+
+const TAB_ICONS: Record<string, string> = {
+  activity: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  procedure: "M4 6h16M4 10h16M4 14h10M4 18h7",
+  routine: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2",
+  inspection: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  bda: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
+  concern: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6",
+  plannedAudit: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM16 2v4M8 2v4M3 10h18",
+  audit: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6",
+  flix: "M23 7l-7 5 7 5V7zM14 5H3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z",
+};
+
+function KindIcon({ kind, activityType, size = 20 }: { kind: string; activityType?: string; size?: number }) {
+  const color = "#6B7280";
+  if (kind === "procedure") {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 10h16M4 14h10M4 18h7"/></svg>;
+  }
+  if (kind === "activity" && activityType === "BDA") {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>;
+  }
+  if (kind === "bda") {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>;
+  }
+  if (kind === "activity") {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 10h16M4 14h10M4 18h7"/></svg>;
+  }
+  if (kind === "routine") {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+  }
+  if (kind === "flix") {
+    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>;
+  }
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round"><path d={TAB_ICONS[kind] ?? TAB_ICONS.activity}/></svg>;
+}
 
 const TAB_ORDER = ["All", "activity", "concern", "plannedAudit", "procedure", "routine", "bda", "flix"] as const;
 
@@ -74,7 +109,7 @@ const useStyles = makeStyles({
     ":hover": { backgroundColor: T.greyTint } as Record<string, string>,
   },
   empty: { padding: "40px 20px", textAlign: "center", fontSize: "14px", color: T.muted, fontFamily: T.font },
-  pagination: { display: "flex", justifyContent: "center", alignItems: "center", gap: "8px", padding: "14px 20px", borderTop: `1px solid ${T.divider}` },
+  pagination: { display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "8px", padding: "14px 20px", borderTop: `1px solid ${T.divider}` },
   pageBtn: {
     padding: "6px 14px", border: `1px solid ${T.border}`, borderRadius: "6px",
     backgroundColor: "#fff", fontSize: "12px", fontWeight: 500, fontFamily: T.font,
@@ -94,6 +129,30 @@ function rowRoute(item: ApprovalRow): string {
   return `/work/activities/${item.id}`;
 }
 
+function waitingLabel(isoDate: string | null | undefined, now: number): { value: string; unit: string } {
+  if (!isoDate) return { value: "0", unit: "m" };
+  const ms = now - new Date(isoDate).getTime();
+  if (ms < 0) return { value: "0", unit: "m" };
+  const mins = Math.floor(ms / 60000);
+  if (mins < 60) return { value: String(mins), unit: "m" };
+  const hrs = Math.floor(ms / 3600000);
+  if (hrs < 24) return { value: String(hrs), unit: "h" };
+  const days = Math.floor(ms / 86400000);
+  return { value: String(days), unit: "d" };
+}
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  if (!query) return <>{text}</>;
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+  return <>{parts.map((p, i) => p.toLowerCase() === query.toLowerCase() ? <span key={i} style={{ backgroundColor: "#E8E8E5", borderRadius: "3px", padding: "1px 2px", fontWeight: 600 }}>{p}</span> : p)}</>;
+}
+
+function fmtTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
 export function PendingApprovalsPage() {
   const s = useStyles();
   const navigate = useNavigate();
@@ -103,16 +162,23 @@ export function PendingApprovalsPage() {
   const [sortBy, setSortBy] = useState("newest");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   const { data: actCounts } = useActivityCounts();
   const approvals = useApprovalsList(page, activeKind === "All" ? undefined : activeKind, undefined, sortBy, search);
+  const allForSuggestions = useApprovalsList(1, undefined, undefined, "newest", "");
+  const suggestions = (() => {
+    if (!searchInput || !allForSuggestions.data?.data) return [];
+    const q = searchInput.toLowerCase();
+    return allForSuggestions.data.data
+      .filter((item) => item.title.toLowerCase().includes(q) || (item.assignedToName ?? "").toLowerCase().includes(q) || (item.assetFullPath ?? "").toLowerCase().includes(q))
+      .slice(0, 6);
+  })();
   const items = approvals.data?.data ?? [];
   const total = approvals.data?.total ?? 0;
   const totalPages = approvals.data?.totalPages ?? 1;
   const counts = approvals.data?.counts ?? {};
   const allTotal = counts.all ?? actCounts?.inReview ?? 0;
-
-  const handleSearch = () => { setSearch(searchInput); setPage(1); };
 
   return (
     <div className={s.page}>
@@ -131,24 +197,49 @@ export function PendingApprovalsPage() {
             <Text style={{ fontSize: "14px", color: T.muted, fontFamily: T.font }}>{allTotal} submissions awaiting your review</Text>
           </div>
         </div>
-        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "40px", height: "40px", borderRadius: "50%", backgroundColor: T.amber, color: "#fff", fontSize: "18px", fontWeight: 700, fontFamily: T.font }}>{allTotal}</span>
+        <Text style={{ fontSize: "14px", color: T.muted, fontFamily: T.font }}>{allTotal} approvals</Text>
       </div>
 
       {/* Main card */}
       <div className={s.card}>
         {/* Toolbar */}
         <div className={s.toolbar}>
-          <div className={s.searchBox}>
+          <div className={s.searchBox} style={{ position: "relative" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input className={s.searchInput} placeholder="Search by title or assignee..." value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleSearch(); }} />
+              onChange={(e) => { setSearchInput(e.target.value); setShowSuggestions(true); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { setSearch(searchInput); setPage(1); setShowSuggestions(false); } }}
+              onFocus={() => { if (searchInput.length >= 1) setShowSuggestions(true); }}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)} />
             {searchInput && (
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.muted} strokeWidth="2" strokeLinecap="round"
                 style={{ cursor: "pointer", flexShrink: 0 }}
-                onClick={() => { setSearchInput(""); setSearch(""); setPage(1); }}>
+                onClick={() => { setSearchInput(""); setSearch(""); setPage(1); setShowSuggestions(false); }}>
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
+            )}
+            {showSuggestions && suggestions.length > 0 && (
+              <div style={{
+                position: "absolute", top: "calc(100% + 6px)", left: "-1px", right: "-1px", zIndex: 100,
+                backgroundColor: "#fff", border: `1px solid ${T.border}`, borderRadius: "12px",
+                boxShadow: "0 10px 32px rgba(0,0,0,0.10)", overflow: "hidden", padding: "4px 0",
+              }}>
+                <div style={{ padding: "6px 14px 4px", fontSize: "10px", fontWeight: 600, color: T.faint, letterSpacing: "0.5px", textTransform: "uppercase", fontFamily: T.font }}>Suggestions</div>
+                {suggestions.map((item, idx) => (
+                  <div key={`${item.kind}-${item.id}`}
+                    style={{ display: "flex", alignItems: "center", gap: "10px", padding: "9px 14px", cursor: "pointer", fontSize: "13px", fontFamily: T.font, borderTop: idx > 0 ? `1px solid ${T.dividerLight}` : "none" }}
+                    onMouseDown={() => { setSearchInput(item.title); setSearch(item.title); setPage(1); setShowSuggestions(false); }}
+                    onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = T.greyTint; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = ""; }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={T.faint} strokeWidth="1.6" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ color: T.text, fontSize: "13px", lineHeight: 1.3 }}><Highlight text={item.title} query={searchInput} /></div>
+                      {item.assetFullPath && <div style={{ fontSize: "11px", color: T.faint, marginTop: "1px" }}>{item.assetFullPath}</div>}
+                    </div>
+                    {item.assignedToName && <span style={{ fontSize: "11px", color: T.faint, flexShrink: 0 }}>{item.assignedToName}</span>}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
           <div className={s.selectWrap}>
@@ -164,13 +255,13 @@ export function PendingApprovalsPage() {
         <div className={s.tabs}>
           {TAB_ORDER.map((k) => {
             const active = activeKind === k;
-            const cfg = k === "All" ? { color: T.amber, bg: T.amberTint, icon: "", label: "All" } : KIND_CONFIG[k] ?? KIND_CONFIG.activity;
+            const cfg = k === "All" ? { color: T.amber, bg: T.amberTint, label: "All" } : KIND_CONFIG[k] ?? KIND_CONFIG.activity;
             const count = k === "All" ? allTotal : (counts[k] ?? 0);
+            const tabIcon = TAB_ICONS[k];
             return (
               <button key={k} className={`${s.tab} ${active ? s.tabActive : ""}`}
                 onClick={() => { setActiveKind(k); setPage(1); }}
                 style={{ borderBottomColor: active ? cfg.color : "transparent" }}>
-                {k !== "All" && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={active ? cfg.color : T.muted} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={cfg.icon}/></svg>}
                 {cfg.label}
                 <span className={s.pill} style={{ backgroundColor: active ? `${cfg.color}18` : T.greyTint, color: active ? cfg.color : T.muted }}>{count}</span>
               </button>
@@ -188,64 +279,72 @@ export function PendingApprovalsPage() {
           </div>
         )}
 
-        {!approvals.isLoading && items.map((item, i) => {
-          const kindCfg = KIND_CONFIG[item.kind] ?? KIND_CONFIG.activity;
-          const actTypeCfg: Record<string, { color: string; bg: string; icon: string; label: string }> = {
-            PROCEDURE: KIND_CONFIG.procedure, ROUTINE: KIND_CONFIG.routine, BDA: KIND_CONFIG.bda,
-            INSPECTION: KIND_CONFIG.inspection, FLIX: KIND_CONFIG.flix,
-          };
-          const displayCfg = (item.activityType && actTypeCfg[item.activityType]) ? actTypeCfg[item.activityType] : kindCfg;
-          const waitDate = item.createdAt ?? item.updatedAt;
-          const waitDays = waitDate ? Math.max(0, Math.floor((now - new Date(waitDate).getTime()) / 86400000)) : 0;
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "16px 20px" }}>
+        {!approvals.isLoading && items.map((item) => {
+          const waitDate = item.submittedAt ?? item.createdAt ?? item.updatedAt;
+          const wait = waitingLabel(waitDate, now);
           const submittedDate = waitDate ? new Date(waitDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
-          const kindLabel = item.kind === "activity" ? (item.activityType === "BDA" ? "BDA" : item.activityType === "ROUTINE" ? "Routine" : "Task") : displayCfg.label;
-          const kindColor = item.kind === "activity" ? (item.activityType === "BDA" ? T.red : item.activityType === "ROUTINE" ? T.purple : T.blue) : displayCfg.color;
+          const submittedTime = waitDate ? fmtTime(waitDate) : "";
+          const kindLabel = item.kind === "activity"
+            ? (item.activityType === "BDA" ? "BDA" : item.activityType === "ROUTINE" ? "Routine" : "Task")
+            : (item.kind === "procedure" ? "Procedure" : (KIND_CONFIG[item.kind] ?? KIND_CONFIG.activity).label);
+          const kindColor = item.kind === "activity"
+            ? (item.activityType === "BDA" ? T.red : item.activityType === "ROUTINE" ? T.purple : T.blue)
+            : (item.kind === "procedure" ? T.red : (KIND_CONFIG[item.kind] ?? KIND_CONFIG.activity).color);
+          const prog = item.progress;
+          const hasProgress = prog && prog.total > 0;
+          const barPct = hasProgress ? Math.round((prog.done / prog.total) * 100) : 0;
           return (
             <div key={`${item.kind}-${item.id}`}
               onClick={() => navigate({ to: rowRoute(item) as never })}
               style={{
-                display: "flex", gap: "0", padding: "0", cursor: "pointer",
-                borderTop: i > 0 ? `1px solid ${T.dividerLight}` : "none",
-                transition: "background-color 150ms",
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = T.greyTint; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = ""; }}>
-              {/* Left: icon + waiting days */}
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "16px 14px", minWidth: "70px", borderRight: `1px solid ${T.dividerLight}` }}>
-                <div style={{ width: "36px", height: "36px", borderRadius: "8px", backgroundColor: displayCfg.bg, display: "grid", placeItems: "center", marginBottom: "6px" }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={displayCfg.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={displayCfg.icon}/></svg>
-                </div>
-                <span style={{ fontSize: "16px", fontWeight: 700, color: T.red, lineHeight: 1, fontFamily: T.font }}>{waitDays}d</span>
-                <span style={{ fontSize: "9px", fontWeight: 700, color: T.red, letterSpacing: "0.5px", textTransform: "uppercase", fontFamily: T.font }}>WAITING</span>
+                position: "relative", display: "flex", overflow: "hidden", cursor: "pointer",
+                border: `1px solid ${T.border}`, borderRadius: "12px", backgroundColor: "#fff",
+              }}>
+              {/* Left rail: icon + divider + age + WAITING */}
+              <div style={{
+                flex: "none", boxSizing: "border-box", display: "flex", flexDirection: "column",
+                alignItems: "center", justifyContent: "center", width: "69px",
+                borderRight: "1px solid #e5d9d9", backgroundColor: "#fbeeee", color: "#c82727",
+              }}>
+                <KindIcon kind={item.kind} activityType={item.activityType ?? undefined} size={16} />
+                <div style={{ width: "18px", height: "1px", marginTop: "8px", backgroundColor: "#e6dada" }} />
+                <div style={{ marginTop: "7px", fontSize: "18px", lineHeight: "22px", fontWeight: 700, fontFamily: T.font }}>{wait.value}{wait.unit}</div>
+                <div style={{ fontSize: "10px", lineHeight: "13px", fontWeight: 700, letterSpacing: "0.4px", fontFamily: T.font }}>WAITING</div>
               </div>
-              {/* Right: content */}
-              <div style={{ flex: 1, padding: "14px 16px", display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
-                <Text style={{ fontSize: "15px", fontWeight: 600, color: T.text, fontFamily: T.font, lineHeight: 1.3 }}>{item.title}</Text>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "12px", fontWeight: 600, color: kindColor, fontFamily: T.font }}>{kindLabel}</span>
-                  {item.assetFullPath && <>
-                    <span style={{ color: T.faint, fontSize: "12px" }}>·</span>
-                    <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>{item.assetFullPath}</span>
-                  </>}
+              {/* Right body */}
+              <div style={{ flex: 1, minWidth: 0, padding: "11px 16px 16px", color: T.muted, fontSize: "12px", lineHeight: "16px", fontFamily: T.font }}>
+                <div style={{ color: T.text, fontSize: "15px", lineHeight: "22px", fontWeight: 600, overflowWrap: "anywhere" }}>{item.title}</div>
+                <div style={{ marginTop: "3px" }}>
+                  <span style={{ color: kindColor, fontWeight: 600 }}>{kindLabel}</span>
+                  {item.assetFullPath && <span> &nbsp;&middot;&nbsp; {item.assetFullPath}</span>}
                 </div>
-                {item.assignedToName && (
-                  <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>Submitted by {item.assignedToName} · {submittedDate}</span>
-                )}
+                <div style={{ marginTop: "7px" }}>Submitted by {item.assignedToName ?? "Unknown"} &middot; {submittedDate}{submittedTime ? ` ${submittedTime}` : ""}</div>
+                {/* Status row */}
                 {item.kind === "activity" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "2px" }}>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={T.amber} strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>In Review</span>
+                  <div style={{ display: "flex", alignItems: "center", marginTop: "9px" }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1c2222" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none", marginRight: "5px" }}>
+                      <circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
+                    </svg>
+                    <strong style={{ color: "#1c2222", fontWeight: 600 }}>In Review</strong>
+                    {hasProgress && <span style={{ marginLeft: "12px", color: "#545f6c" }}>{prog.done} of {prog.total} done</span>}
                   </div>
                 )}
                 {item.kind === "procedure" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "2px" }}>
-                    <span style={{ fontSize: "12px", color: T.muted, fontFamily: T.font }}>+ New</span>
+                  <div style={{ display: "flex", alignItems: "center", marginTop: "9px" }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0059cc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none", marginRight: "5px" }}>
+                      <path d="M5 12h14M12 5v14"/>
+                    </svg>
+                    <strong style={{ color: "#0059cc", fontWeight: 600 }}>New{item.stepCount ? `, ${item.stepCount} steps` : ""}</strong>
                   </div>
                 )}
               </div>
+              {/* Blue progress bar at bottom */}
+              {hasProgress && <div style={{ position: "absolute", left: 0, bottom: 0, height: "3px", backgroundColor: T.blue, width: `${barPct}%` }} />}
             </div>
           );
         })}
+        </div>
 
         {/* Pagination */}
         {totalPages > 1 && (

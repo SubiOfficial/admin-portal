@@ -818,15 +818,18 @@ export class WorkController {
             AND (${!hasActType} OR activity_type::text = ${typeFilter ?? ''})
             AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
         `;
-        const taskRows = await this.core.$queryRaw<ActivityRow[]>`
-          SELECT id, title, description, status::text, "assignedToName", "dueDate",
-                 "assetFullPath", activity_type::text as type, "createdAt", "updatedAt"
-          FROM "Activity"
-          WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
-            AND "assignedTo" != ${userId}
-            AND (${!hasActType} OR activity_type::text = ${typeFilter ?? ''})
-            AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
-          ORDER BY "createdAt" DESC
+        const taskRows = await this.core.$queryRaw<any[]>`
+          SELECT a.id, a.title, a.description, a.status::text, a."assignedToName", a."dueDate",
+                 a."assetFullPath", a.activity_type::text as type, a."createdAt", a."updatedAt",
+                 a.submitted_at,
+                 (SELECT COUNT(*)::int FROM activity_procedures ap WHERE ap.activity_id = a.id) as proc_total,
+                 (SELECT COUNT(*)::int FROM activity_procedures ap WHERE ap.activity_id = a.id AND ap.status::text = 'COMPLETE') as proc_done
+          FROM "Activity" a
+          WHERE a."orgId" = ${orgId} AND a.status::text = 'SUBMITTED_FOR_REVIEW'
+            AND a."assignedTo" != ${userId}
+            AND (${!hasActType} OR a.activity_type::text = ${typeFilter ?? ''})
+            AND (${!hasSearch} OR a.title ILIKE ${pattern} OR a."assignedToName" ILIKE ${pattern})
+          ORDER BY a."createdAt" DESC
           OFFSET ${skip} LIMIT ${limit}
         `;
         total = taskCountRows[0]?.c ?? 0;
@@ -835,19 +838,22 @@ export class WorkController {
           assignedToName: a.assignedToName, dueDate: a.dueDate?.toISOString() ?? null,
           assetFullPath: a.assetFullPath, type: a.type, activityType: a.type,
           createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(),
+          submittedAt: a.submitted_at?.toISOString() ?? null,
+          progress: { done: Number(a.proc_done), total: Number(a.proc_total) },
         }));
       }
     }
 
     if (kindFilter === 'procedure') {
       const rows = await this.core.$queryRaw<any[]>`
-        SELECT id, title, description, category::text, status::text, updated_at, created_by
-        FROM procedures WHERE org_id = ${orgId} AND archived_at IS NULL AND status::text = 'PENDING_APPROVAL'
-          AND (${!hasSearch} OR title ILIKE ${pattern})
-        ORDER BY updated_at DESC OFFSET ${skip} LIMIT ${limit}
+        SELECT p.id, p.title, p.description, p.category::text, p.status::text, p.updated_at, p.created_by,
+               (SELECT COUNT(*)::int FROM procedure_steps ps WHERE ps.procedure_id = p.id) AS step_count
+        FROM procedures p WHERE p.org_id = ${orgId} AND p.archived_at IS NULL AND p.status::text = 'PENDING_APPROVAL'
+          AND (${!hasSearch} OR p.title ILIKE ${pattern})
+        ORDER BY p.updated_at DESC OFFSET ${skip} LIMIT ${limit}
       `;
       total = procPending;
-      items = rows.map((p) => ({ kind: 'procedure', id: p.id, title: p.title, description: p.description, category: p.category, status: p.status, createdAt: p.updated_at?.toISOString() }));
+      items = rows.map((p) => ({ kind: 'procedure', id: p.id, title: p.title, description: p.description, category: p.category, status: p.status, createdAt: p.updated_at?.toISOString(), stepCount: Number(p.step_count) }));
     }
 
     if (kindFilter === 'routine') {

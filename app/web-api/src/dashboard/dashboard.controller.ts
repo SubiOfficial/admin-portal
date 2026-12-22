@@ -118,7 +118,7 @@ export class DashboardController {
     const days = Number(daysStr) || 0;
     const since = days > 0 ? new Date(Date.now() - days * 86400000) : null;
 
-    const [usersByStatus, usersByRole, procByStatus, tasksByStatus, recentActivities, orgRow, reviewableCount] = await Promise.all([
+    const [usersByStatus, usersByRole, procByStatus, tasksByStatus, recentActivities, orgRow, reviewableCount, routinePending, inspectionPending, bdaPending, flixPending, concernPending, plannedAuditPending, auditDefPending] = await Promise.all([
       this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM users WHERE org_id = ${orgId} GROUP BY status`,
       this.core.$queryRaw<RoleCount[]>`SELECT r.role::text, COUNT(*)::int AS c FROM role_assignments r JOIN users u ON u.id = r.user_id WHERE u.org_id = ${orgId} AND u.status = 'ACTIVE' GROUP BY r.role`,
       since
@@ -132,6 +132,13 @@ export class DashboardController {
         : this.core.$queryRaw<RecentActivity[]>`SELECT id, title, status::text, "assignedToName", "createdAt" FROM "Activity" WHERE "orgId" = ${orgId} ORDER BY "createdAt" DESC LIMIT 10`,
       this.core.$queryRaw<{ name: string }[]>`SELECT name FROM organizations WHERE id = ${orgId}`,
       this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW' AND "assignedTo" != ${userId}`,
+      this.cnt`SELECT COUNT(*)::int AS c FROM routines WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'`,
+      this.cnt`SELECT COUNT(*)::int AS c FROM inspections WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'`,
+      this.cnt`SELECT COUNT(*)::int AS c FROM bdas WHERE org_id = ${orgId} AND deleted_at IS NULL AND content_status::text = 'PendingApproval'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM flix_videos WHERE org_id = ${orgId} AND status::text = 'PENDING'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM concerns WHERE org_id = ${orgId} AND review_status = 'PENDING' AND kind::text = 'ON_DEMAND'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM concerns WHERE org_id = ${orgId} AND review_status = 'PENDING' AND kind::text = 'PLANNED'`,
+      this.cntSafe`SELECT COUNT(*)::int AS c FROM audit_definitions WHERE org_id = ${orgId} AND status::text = 'PENDING_APPROVAL'`,
     ]);
 
     const totalUsers = usersByStatus.reduce((s, r) => s + r.c, 0);
@@ -193,7 +200,7 @@ export class DashboardController {
         kpis: {
           procedures: procDraft + procPending + procPublished,
           activities: totalTasks,
-          pendingApprovals: procPending + reviewableCount,
+          pendingApprovals: reviewableCount + procPending + routinePending + inspectionPending + bdaPending + flixPending + concernPending + plannedAuditPending + auditDefPending,
           assets: 0,
         },
         users: {
@@ -230,5 +237,9 @@ export class DashboardController {
   private async cnt(strings: TemplateStringsArray, ...values: unknown[]): Promise<number> {
     const rows = await this.core.$queryRaw<CountRow[]>(strings, ...values);
     return rows[0]?.c ?? 0;
+  }
+
+  private async cntSafe(strings: TemplateStringsArray, ...values: unknown[]): Promise<number> {
+    try { return await this.cnt(strings, ...values); } catch { return 0; }
   }
 }
