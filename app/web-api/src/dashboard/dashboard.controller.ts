@@ -114,11 +114,11 @@ export class DashboardController {
 
   @Get('summary')
   async summary(@Req() req: Request, @Query('days') daysStr?: string) {
-    const { orgId } = req.auth!;
+    const { orgId, userId } = req.auth!;
     const days = Number(daysStr) || 0;
     const since = days > 0 ? new Date(Date.now() - days * 86400000) : null;
 
-    const [usersByStatus, usersByRole, procByStatus, tasksByStatus, recentActivities, orgRow] = await Promise.all([
+    const [usersByStatus, usersByRole, procByStatus, tasksByStatus, recentActivities, orgRow, reviewableCount] = await Promise.all([
       this.core.$queryRaw<StatusCount[]>`SELECT status::text, COUNT(*)::int AS c FROM users WHERE org_id = ${orgId} GROUP BY status`,
       this.core.$queryRaw<RoleCount[]>`SELECT r.role::text, COUNT(*)::int AS c FROM role_assignments r JOIN users u ON u.id = r.user_id WHERE u.org_id = ${orgId} AND u.status = 'ACTIVE' GROUP BY r.role`,
       since
@@ -131,6 +131,7 @@ export class DashboardController {
         ? this.core.$queryRaw<RecentActivity[]>`SELECT id, title, status::text, "assignedToName", "createdAt" FROM "Activity" WHERE "orgId" = ${orgId} AND "createdAt" >= ${since} ORDER BY "createdAt" DESC LIMIT 10`
         : this.core.$queryRaw<RecentActivity[]>`SELECT id, title, status::text, "assignedToName", "createdAt" FROM "Activity" WHERE "orgId" = ${orgId} ORDER BY "createdAt" DESC LIMIT 10`,
       this.core.$queryRaw<{ name: string }[]>`SELECT name FROM organizations WHERE id = ${orgId}`,
+      this.cnt`SELECT COUNT(*)::int AS c FROM "Activity" WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW' AND "assignedTo" != ${userId}`,
     ]);
 
     const totalUsers = usersByStatus.reduce((s, r) => s + r.c, 0);
@@ -192,7 +193,7 @@ export class DashboardController {
         kpis: {
           procedures: procDraft + procPending + procPublished,
           activities: totalTasks,
-          pendingApprovals: procPending + tasksSubmitted,
+          pendingApprovals: procPending + reviewableCount,
           assets: 0,
         },
         users: {
@@ -203,7 +204,7 @@ export class DashboardController {
         },
         content: {
           procedures: { draft: procDraft, pendingApproval: procPending, published: procPublished },
-          tasks: { open: tasksOpen, inProgress: tasksInProgress, submitted: tasksSubmitted, complete: tasksComplete, redo: tasksRedo, total: totalTasks },
+          tasks: { open: tasksOpen, inProgress: tasksInProgress, submitted: reviewableCount, complete: tasksComplete, redo: tasksRedo, total: totalTasks },
         },
         recentActivities: recentActivities.map((a) => ({
           id: a.id,

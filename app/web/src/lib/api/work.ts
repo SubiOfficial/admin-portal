@@ -131,6 +131,7 @@ export interface ApprovalsResponse {
   data: ActivityItem[];
   page: number;
   totalPages: number;
+  typeCounts?: Record<string, number>;
 }
 
 export function useApprovalsList(page: number, type?: string, sort?: string, search?: string) {

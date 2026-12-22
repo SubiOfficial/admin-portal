@@ -758,7 +758,7 @@ export class WorkController {
     @Query('sort') sort?: string,
     @Query('search') search?: string,
   ) {
-    const { orgId } = req.auth!;
+    const { orgId, userId } = req.auth!;
     const page = Math.max(Number(pageStr) || 1, 1);
     const limit = Math.min(Math.max(Number(limitStr) || 50, 1), 100);
     const skip = (page - 1) * limit;
@@ -766,19 +766,33 @@ export class WorkController {
     const hasSearch = !!search;
     const pattern = hasSearch ? `%${search}%` : '%';
 
-    const countRows = await this.core.$queryRaw<CountRow[]>`
-      SELECT COUNT(*)::int AS c FROM "Activity"
-      WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
-        AND (${!hasType} OR activity_type::text = ${typeFilter ?? ''})
-        AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
-    `;
+    const [countRows, typeCountRows] = await Promise.all([
+      this.core.$queryRaw<CountRow[]>`
+        SELECT COUNT(*)::int AS c FROM "Activity"
+        WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
+          AND "assignedTo" != ${userId}
+          AND (${!hasType} OR activity_type::text = ${typeFilter ?? ''})
+          AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
+      `,
+      this.core.$queryRaw<{ type: string; c: number }[]>`
+        SELECT activity_type::text AS type, COUNT(*)::int AS c FROM "Activity"
+        WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
+          AND "assignedTo" != ${userId}
+        GROUP BY activity_type
+      `,
+    ]);
     const total = countRows[0]?.c ?? 0;
+    const typeCounts: Record<string, number> = {};
+    let allTotal = 0;
+    typeCountRows.forEach((r) => { typeCounts[r.type] = r.c; allTotal += r.c; });
+    typeCounts['All'] = allTotal;
 
     const items = await this.core.$queryRaw<ActivityRow[]>`
       SELECT id, title, description, status::text, "assignedToName", "dueDate",
              "assetFullPath", activity_type::text as type, "createdAt", "updatedAt"
       FROM "Activity"
       WHERE "orgId" = ${orgId} AND status::text = 'SUBMITTED_FOR_REVIEW'
+        AND "assignedTo" != ${userId}
         AND (${!hasType} OR activity_type::text = ${typeFilter ?? ''})
         AND (${!hasSearch} OR title ILIKE ${pattern} OR "assignedToName" ILIKE ${pattern})
       ORDER BY "createdAt" DESC
@@ -794,6 +808,7 @@ export class WorkController {
       })),
       page,
       totalPages: Math.ceil(total / limit),
+      typeCounts,
     };
   }
 

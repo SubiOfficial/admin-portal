@@ -743,7 +743,7 @@ function TenantDashboard() {
   const sumData = summary.data as any;
   const firstName = session.user.displayName.split(" ")[0] ?? "";
 
-  const isLoading = home.isLoading || summary.isLoading;
+  const isLoading = home.isLoading && !home.data;
 
   return (
     <div className={s.page}>

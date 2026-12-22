@@ -1,6 +1,6 @@
 import { Badge, Text, makeStyles } from "@fluentui/react-components";
 import { ArrowLeft24Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useApprovalsList, useActivityCounts } from "@/lib/api/work";
 
@@ -95,15 +95,12 @@ export function PendingApprovalsPage() {
 
   const { data: actCounts } = useActivityCounts();
   const approvals = useApprovalsList(page, activeType, sortBy, search);
+  const allApprovals = useApprovalsList(1, "All", "newest", "");
   const items = approvals.data?.data ?? [];
   const total = approvals.data?.total ?? actCounts?.inReview ?? 0;
   const totalPages = approvals.data?.totalPages ?? 1;
 
-  const typeCounts = useMemo(() => {
-    const c: Record<string, number> = {};
-    items.forEach((t) => { const type = t.type ?? "PROCEDURE"; c[type] = (c[type] ?? 0) + 1; });
-    return c;
-  }, [items]);
+  const typeCounts = allApprovals.data?.typeCounts ?? {};
 
   const tabKeys = ["All", ...Object.keys(TYPE_CONFIG)];
 
@@ -126,10 +123,10 @@ export function PendingApprovalsPage() {
           </div>
           <div>
             <h1 style={{ fontSize: "24px", fontWeight: 600, color: T.text, margin: 0, fontFamily: T.font }}>Pending Approvals</h1>
-            <Text style={{ fontSize: "14px", color: T.muted, fontFamily: T.font }}>{total} submissions awaiting your review</Text>
+            <Text style={{ fontSize: "14px", color: T.muted, fontFamily: T.font }}>{typeCounts['All'] ?? total} submissions awaiting your review</Text>
           </div>
         </div>
-        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "40px", height: "40px", borderRadius: "50%", backgroundColor: T.amber, color: "#fff", fontSize: "18px", fontWeight: 700, fontFamily: T.font }}>{total}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "40px", height: "40px", borderRadius: "50%", backgroundColor: T.amber, color: "#fff", fontSize: "18px", fontWeight: 700, fontFamily: T.font }}>{typeCounts['All'] ?? total}</span>
       </div>
 
       {/* Main card */}
@@ -168,7 +165,7 @@ export function PendingApprovalsPage() {
           {tabKeys.map((t) => {
             const active = activeType === t;
             const cfg = t === "All" ? { color: T.amber, bg: T.amberTint, icon: "", label: "All" } : TYPE_CONFIG[t] ?? TYPE_CONFIG.PROCEDURE;
-            const count = t === "All" ? total : (typeCounts[t] ?? 0);
+            const count = typeCounts[t] ?? 0;
             return (
               <button key={t} className={`${s.tab} ${active ? s.tabActive : ""}`}
                 onClick={() => { setActiveType(t); setPage(1); }}
